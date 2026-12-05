@@ -8,6 +8,7 @@ command never drags in another's dependencies.
 | Command | What it does |
 | ------- | ------------ |
 | [ai](ai) | Transcribe, prompt, summarize, translate and search recordings with local models |
+| [seek](seek) | Find where something was said in audio and video, by meaning and by words |
 | [fm](fm) | Make, publish and play podcasts from directories of audio |
 | [go-audit](go-audit) | Run the Go linters and checkers over a module, keep and browse the reports |
 | [dupes](dupes) | Find duplicate files and directories across disks; move the extra copies aside, never delete |
@@ -43,12 +44,12 @@ apps    fm     podcasts             serve · gen · init · add
         am     notes and courses    add · serve
         ────────── contracts: files beside the media, formats, flags ──────────
 tools   ai     models               hear · tr · recap · ask · embed · img · stack
-        seek   the index            index · find · ls · rm
+        seek   the index            index · find · ls · rm · serve
         media  ffmpeg and yt-dlp    fetch · audio · cover · mix · trim · chapters
 ```
 
-`seek`, `media`, `am` and `ai img` are planned; until `seek` arrives, the index
-is `ai seek`.
+`media`, `am` and `ai img` are planned. `ai seek` stays until `fm serve`
+searches through `seek`.
 
 **Tools** do one thing and do not know who called them. Subcommands share a
 tool when they share state: the models, the index, the ffmpeg and yt-dlp
@@ -232,6 +233,39 @@ cd ai && go get github.com/ardanlabs/kronk@vX.Y.Z && go mod tidy
 
 `ai --version` prints the Kronk version the binary was built against, and
 `ai stack update` brings the native libraries to match it.
+
+## seek
+
+`seek` finds where something was said in a tree of recordings, by meaning as
+well as by words: "talked about taxes" finds the minute where taxes came up, in
+whichever file and whichever language it was.
+
+```sh
+go install github.com/assanoff/cmd/seek@latest
+
+cd ~/podcasts
+ai hear -r .                          # transcripts, beside the audio
+seek index -r                         # the index, in ./.seek
+seek find talked about taxes          # 0:12:34  show/episode.mp3, best first
+seek find --format json "про налоги"  # the same for a program
+seek serve                            # the same over HTTP, for a page
+```
+
+It indexes the transcripts `ai hear` leaves beside the media and transcribes
+nothing itself. The index lives in `.seek/` at the root of the tree it covers,
+and `seek` finds it from anywhere below, as git finds `.git`. Running `index`
+again does only what is new or changed.
+
+Vectors come from the command in `$SEEK_EMBED`, `ai embed` unless set, kept
+running for as long as there is text to embed; `seek` links no model and
+`ai` no database. With `SEEK_EMBED=` the index holds words alone. SQLite,
+sqlite-vec and FTS5 are modernc.org's CGo-free builds.
+
+The answers are the same JSON however they are asked for — `find --format
+json`, a query a line on `find`'s standard input for a program that keeps one
+`seek` running, or `serve`, which answers `/find`, `/files` and `/transcript`
+on localhost. That is the interface a page or a player is built on; `seek`
+itself has none. `go doc github.com/assanoff/cmd/seek` has the shapes.
 
 ## fm
 
