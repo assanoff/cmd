@@ -4,7 +4,7 @@
 
 // Package chunk packs text into pieces a model can take in one call.
 //
-// sum and tr both need this and both used to carry a copy. The copies were
+// recap and tr both need this and both used to carry a copy. The copies were
 // identical but for a comment, which is the usual way two copies start to
 // differ.
 package chunk

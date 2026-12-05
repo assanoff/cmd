@@ -2,8 +2,8 @@
 // Use of this source code is governed by an MIT-style
 // license that can be found in the LICENSE file.
 
-// Package sum summarizes text, folding long input down in several passes.
-package sum
+// Package recap summarizes text, folding long input down in several passes.
+package recap
 
 import (
 	"bytes"
@@ -11,6 +11,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -25,27 +26,30 @@ import (
 )
 
 // Name is how this subcommand labels its own progress.
-const Name = "ai sum"
+const Name = "ai recap"
 
 const (
 	Short = "Summarize text, map-reduce over long input"
 	Long  = `Summarizes text with a local language model, folding long input down in
 several passes.
 
-With no file arguments sum reads standard input and writes the summary to
+With no file arguments recap reads standard input and writes the summary to
 standard output. Subtitles are recognized by their content and read as
 timestamped prose, so
 
-    ai hear -f srt talk.mkv | ai sum -s chapters
+    ai hear talk.mkv | ai recap -s chapters
 
 gives a chapter list that says where each chapter starts. Several styles
 separated by commas produce one document with a heading per style, from a
 single fold of the input:
 
-    ai sum -s brief,terms,chapters,facts,tips -f md lecture.srt`
+    ai recap -s brief,terms,chapters,facts,tips lecture.srt
+
+The summary is Markdown, and a batch writes it beside each input as
+<name>-recap.md.`
 )
 
-// Defaults that are sum's own. The chunk size is a compromise: large enough
+// Defaults that are recap's own. The chunk size is a compromise: large enough
 // that a chapter survives in one piece, small enough to leave the model room
 // for the summary it has to write.
 const (
@@ -58,19 +62,18 @@ type Command struct {
 	ctx context.Context
 
 	Style     string        `short:"s" long:"style" default:"chapters" description:"summary style, or several separated by commas: tldr, brief, terms, chapters, article, insights, facts, tips, actions"`
-	Lang      string        `short:"L" long:"lang" value-name:"CODE" description:"language to write the summary in; defaults to $AI_OUT_LANG"`
+	To        string        `short:"t" long:"to" value-name:"CODE" description:"language to write the summary in; defaults to $AI_OUT_LANG"`
 	Model     string        `short:"m" long:"model" value-name:"NAME" description:"a role (smart, fast, code) or a canonical provider/modelID"`
 	MapTokens int           `long:"map-tokens" description:"chunk size in tokens for the map phase; defaults to $AI_MAP_TOKENS"`
 	NoReduce  bool          `long:"no-reduce" description:"stop after compressing each chunk, without folding them into one summary"`
 	Temp      float64       `short:"T" long:"temperature" default:"-1" description:"sampling temperature; negative leaves the model default"`
 	MaxTokens int           `long:"max-tokens" default:"4096" description:"cap each generation step in tokens"`
 	Think     bool          `long:"think" description:"let a reasoning model think (off by default: it does not reach the summary)"`
-	Format    string        `short:"f" long:"format" default:"text" choice:"text" choice:"md" description:"output format"` //nolint:staticcheck // go-flags takes one choice tag per allowed value; SA5008 reads the repeat as a mistake
 	Stamps    time.Duration `long:"timestamps" default:"1m" description:"with subtitle input, open a paragraph with its [HH:MM:SS] about this often; 0 drops the times"`
 	Ctx       []string      `short:"c" long:"context" value-name:"FILE" description:"file of supporting material for the summary (slides, notes); repeatable"`
 	CtxTokens int           `long:"ctx-tokens" default:"2000" description:"cap the supporting material from -c at this many tokens"`
 	Exts      string        `long:"ext" default:"txt,md,srt,vtt" description:"comma-separated extensions to accept when walking directories"`
-	Suffix    string        `long:"suffix" default:"-sum" value-name:"S" description:"append this to each output base name"`
+	Suffix    string        `long:"suffix" default:"-recap" value-name:"S" description:"append this to each output base name"`
 
 	cli.Batch
 
@@ -100,15 +103,19 @@ func (c *Command) Execute([]string) error {
 		return cli.Usagef("--map-tokens %d is too small to summarize anything; want 256 or more", limit)
 	}
 
+	// There is no --format: the summary is Markdown whatever it is called,
+	// since the styles are written as headings and lists. A flag that only
+	// changed the extension would say the content changed when it did not.
 	jobs, err := cli.Jobs(walk.Request{
-		Args:    c.Args.Files,
-		Recurse: c.Recurse,
-		Exts:    c.Exts,
-		Out:     c.Out,
-		OutDir:  c.OutDir,
-		Suffix:  c.Suffix,
-		OutExt:  cli.FormatExt(c.Format),
-		Report:  p.Printf,
+		Args:      c.Args.Files,
+		FilesFrom: c.FilesFrom,
+		Recurse:   c.Recursive,
+		Exts:      c.Exts,
+		Out:       c.Output,
+		OutDir:    c.OutputDir,
+		Suffix:    c.Suffix,
+		OutExt:    ".md",
+		Report:    p.Printf,
 	})
 	if err != nil {
 		return err
@@ -118,10 +125,21 @@ func (c *Command) Execute([]string) error {
 		return nil
 	}
 
+	// Before the model is loaded, not inside the run loop: a resumed batch
+	// with nothing left to do should not pay for the load to discover that.
+	// And before the plan, so that -n shows what a run would really do.
+	jobs, err = cli.Pending(jobs, c.Force, p)
+	if err != nil {
+		return err
+	}
+
 	model := config.Resolve(c.Model, config.RoleSmart)
-	lang := cmp.Or(c.Lang, config.Value("AI_OUT_LANG"), defaultOutLang)
+	lang := cmp.Or(c.To, config.Value("AI_OUT_LANG"), defaultOutLang)
 	if c.DryRun {
 		c.describe(jobs, model, styles, lang, limit)
+		return nil
+	}
+	if len(jobs) == 0 {
 		return nil
 	}
 
@@ -130,16 +148,6 @@ func (c *Command) Execute([]string) error {
 	material, err := c.readContext(p)
 	if err != nil {
 		return err
-	}
-
-	// Before the model is loaded, not inside the run loop: a resumed batch
-	// with nothing left to do should not pay for the load to discover that.
-	jobs, err = cli.Pending(jobs, c.Force, p)
-	if err != nil {
-		return err
-	}
-	if len(jobs) == 0 {
-		return nil
 	}
 
 	eng, err := llm.New(c.ctx, model, p.Logger(), p)
@@ -191,17 +199,10 @@ func (c *Command) one(f folder, j walk.Job, styles []string, lang string, limit 
 		return err
 	}
 
-	w, closeOut, err := cli.OpenOutput(j.Out)
-	if err != nil {
+	return cli.WriteOutput(j.Out, func(w io.Writer) error {
+		_, err := fmt.Fprintln(w, summary)
 		return err
-	}
-	if _, err := fmt.Fprintln(w, summary); err != nil {
-		// The write error is the one worth reporting; a close failure on top of
-		// it would only hide it.
-		_ = closeOut()
-		return err
-	}
-	return closeOut()
+	})
 }
 
 // mapTokens is the chunk size for the map phase: the flag, then the config,

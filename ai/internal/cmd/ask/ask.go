@@ -51,7 +51,7 @@ type Command struct {
 	MaxTokens  int     `long:"max-tokens" default:"4096" description:"cap the answer length in tokens"`
 	Think      bool    `long:"think" description:"ask a reasoning model to think (reasoning goes to standard error)"`
 	NoThink    bool    `long:"no-think" description:"ask a reasoning model not to think"`
-	Format     string  `short:"f" long:"format" default:"text" choice:"text" choice:"md" choice:"json" description:"output format"` //nolint:staticcheck // go-flags takes one choice tag per allowed value; SA5008 reads the repeat as a mistake
+	Format     string  `long:"format" choice:"text" choice:"md" choice:"json" description:"output format; defaults to the extension of -o, else text"` //nolint:staticcheck // go-flags takes one choice tag per allowed value; SA5008 reads the repeat as a mistake
 	Exts       string  `long:"ext" default:"txt,md,srt,vtt" description:"comma-separated extensions to accept when walking directories"`
 	Suffix     string  `long:"suffix" value-name:"S" description:"append this to each output base name"`
 
@@ -73,6 +73,7 @@ func (c *Command) Execute([]string) error {
 	if c.Think && c.NoThink {
 		return cli.Usagef("--think and --no-think are mutually exclusive")
 	}
+	c.Format = cli.Format(c.Format, c.Output, "text", "text", "md", "json")
 
 	p := cli.NewPrinter(Name, c.Quiet)
 
@@ -82,14 +83,15 @@ func (c *Command) Execute([]string) error {
 	}
 
 	jobs, err := cli.Jobs(walk.Request{
-		Args:    c.Args.Files,
-		Recurse: c.Recurse,
-		Exts:    c.Exts,
-		Out:     c.Out,
-		OutDir:  c.OutDir,
-		Suffix:  c.Suffix,
-		OutExt:  cli.FormatExt(c.Format),
-		Report:  p.Printf,
+		Args:      c.Args.Files,
+		FilesFrom: c.FilesFrom,
+		Recurse:   c.Recursive,
+		Exts:      c.Exts,
+		Out:       c.Output,
+		OutDir:    c.OutputDir,
+		Suffix:    c.Suffix,
+		OutExt:    cli.FormatExt(c.Format),
+		Report:    p.Printf,
 	})
 	if err != nil {
 		return err
@@ -99,17 +101,18 @@ func (c *Command) Execute([]string) error {
 		return nil
 	}
 
+	// Before the model is loaded, not inside the run loop: a resumed batch
+	// with nothing left to do should not pay for the load to discover that.
+	// And before the plan, so that -n shows what a run would really do.
+	jobs, err = cli.Pending(jobs, c.Force, p)
+	if err != nil {
+		return err
+	}
+
 	model := config.Resolve(c.Model, config.RoleFast)
 	if c.DryRun {
 		c.describe(jobs, model, prompt)
 		return nil
-	}
-
-	// Before the model is loaded, not inside the run loop: a resumed batch
-	// with nothing left to do should not pay for the load to discover that.
-	jobs, err = cli.Pending(jobs, c.Force, p)
-	if err != nil {
-		return err
 	}
 	if len(jobs) == 0 {
 		return nil
@@ -138,17 +141,9 @@ func (c *Command) one(eng *llm.Engine, p *cli.Printer, j walk.Job, prompt string
 
 	p.Printf("%s", cli.DescribeInput(j.In))
 
-	w, closeOut, err := cli.OpenOutput(j.Out)
-	if err != nil {
-		return err
-	}
-	if err := c.answer(eng, p, w, prompt, text); err != nil {
-		// The write error is the one worth reporting; a close failure on top of
-		// it would only hide it.
-		_ = closeOut()
-		return err
-	}
-	return closeOut()
+	return cli.WriteOutput(j.Out, func(w io.Writer) error {
+		return c.answer(eng, p, w, prompt, text)
+	})
 }
 
 // answer runs the model and writes the result.

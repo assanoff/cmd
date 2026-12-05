@@ -3,7 +3,7 @@
 // license that can be found in the LICENSE file.
 
 // Package subs reads SubRip and WebVTT transcripts into timed cues: the form
-// `ai hear -f srt` writes, and the one a player needs to follow the words
+// `ai hear` writes, and the one a player needs to follow the words
 // along with the audio.
 package subs
 

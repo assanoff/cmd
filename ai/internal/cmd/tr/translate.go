@@ -44,7 +44,7 @@ type translator struct {
 func (t translator) instruction(name string) (string, error) {
 	return prompt.Render(prompts, name, struct{ Lang, From string }{
 		Lang: prompt.Name(t.to),
-		From: prompt.Name(t.cmd.From),
+		From: prompt.Name(t.cmd.Lang),
 	})
 }
 

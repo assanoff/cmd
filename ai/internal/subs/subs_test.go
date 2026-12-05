@@ -92,7 +92,7 @@ func TestStampedParagraphsKeepsUntimedText(t *testing.T) {
 	}
 }
 
-// Round-tripping is what --keep-format rests on: the timings that come out
+// Round-tripping is what ai tr rests on: the timings that come out
 // have to be the ones that went in, whatever happened to the words between.
 func TestParseRenderRoundTrip(t *testing.T) {
 	preamble, cues := Parse(sampleSRT)

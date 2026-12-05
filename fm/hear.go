@@ -216,7 +216,9 @@ func hear(ctx context.Context, jobs []hearJob, o *hearOpts) error {
 // half of one, and an interrupted run leaves nothing that looks finished.
 func transcribe(ctx context.Context, ai string, j hearJob, o *hearOpts) error {
 	tmp := filepath.Join(filepath.Dir(j.out), "."+filepath.Base(j.out)+".part")
-	args := []string{"hear", "-f", "srt", "-o", tmp}
+	// --format rather than -f: ai 0.7 made -f mean --force, and the long
+	// name is the one both sides of that change read the same way.
+	args := []string{"hear", "--format", "srt", "-o", tmp}
 	if o.model != "" {
 		args = append(args, "-m", o.model)
 	}

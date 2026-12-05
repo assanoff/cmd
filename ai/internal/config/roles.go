@@ -103,7 +103,8 @@ var fallbacks = map[string][]string{
 //	ai ask -m unsloth/Qwen3-1.7B-UD-Q8_K_XL -p hello
 //
 // An empty v takes the role in deflt, which is how each subcommand states its
-// own preference: ask and tr want "fast", sum wants "smart", hear wants "asr".
+// own preference: ask and tr want "fast", recap wants "smart", hear wants
+// "asr".
 func Resolve(v, deflt string) string {
 	name := strings.TrimSpace(v)
 	if name == "" {

@@ -2,7 +2,7 @@
 // Use of this source code is governed by an MIT-style
 // license that can be found in the LICENSE file.
 
-package sum
+package recap
 
 import (
 	"context"
@@ -48,7 +48,7 @@ type folder struct {
 // a style pass is one call over what the fold left — and every style wants the
 // same folded material anyway. That is what makes
 //
-//	ai sum -s brief,terms,chapters,facts,tips lecture.srt
+//	ai recap -s brief,terms,chapters,facts,tips lecture.srt
 //
 // cost about as much as a single style.
 //

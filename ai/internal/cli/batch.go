@@ -8,6 +8,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
+	"slices"
 
 	"github.com/assanoff/cmd/ai/internal/walk"
 )
@@ -22,12 +24,19 @@ import (
 func Jobs(r walk.Request) ([]walk.Job, error) {
 	jobs, err := walk.Jobs(r)
 
-	var be *walk.BatchError
+	var (
+		be *walk.BatchError
+		pe *fs.PathError
+	)
 	switch {
 	case err == nil:
 		return jobs, nil
 	case errors.Is(err, walk.ErrTerminalInput), errors.As(err, &be):
 		return nil, Usagef("%v", err)
+	case errors.As(err, &pe) && errors.Is(err, fs.ErrNotExist) &&
+		slices.Contains(formatNames, pe.Path):
+		return nil, Usagef("%s: no such file; -f is --force since ai 0.7, "+
+			"the format is --format %s", pe.Path, pe.Path)
 	default:
 		return nil, err
 	}
@@ -96,14 +105,4 @@ func PrintPlan(jobs []walk.Job) {
 		fmt.Printf("%s -> %s\n", DescribeInput(j.In), out)
 	}
 	fmt.Printf("%d input(s)\n", len(jobs))
-}
-
-// FormatExt is the file extension that goes with a --format value. Every
-// format names its own extension; only "text" is spelled differently from the
-// flag that asks for it.
-func FormatExt(format string) string {
-	if format == "text" {
-		return ".txt"
-	}
-	return "." + format
 }

@@ -68,7 +68,7 @@ func TestResolveFallbackChains(t *testing.T) {
 		{"fast", RoleFast, RoleFast, "owner/fast"},
 		{"smart falls back to fast", RoleSmart, RoleFast, "owner/fast"},
 		{"code falls back through smart to fast", RoleCode, RoleFast, "owner/fast"},
-		{"sum asks for smart and still lands on fast", "", RoleSmart, "owner/fast"},
+		{"recap asks for smart and still lands on fast", "", RoleSmart, "owner/fast"},
 		{"an explicit id passes through", "other/model", RoleFast, "other/model"},
 		{"whitespace is trimmed", "  smart  ", RoleFast, "owner/fast"},
 	}

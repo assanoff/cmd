@@ -9,6 +9,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"runtime"
 	"strings"
@@ -28,18 +29,25 @@ const (
 	long  = `Transcribes speech to text with whisper.cpp.
 
 With no file arguments hear reads standard input and writes the transcript to
-standard output. Anything ffmpeg can read is accepted; -f srt carries the
-times, which is what lets the rest of the pipeline keep them:
+standard output. Anything ffmpeg can read is accepted. The transcript is
+SubRip unless --format or the extension of -o says otherwise: the times are
+what lets the rest of the pipeline say where things were said, and plain text
+can always be had from subtitles but never the other way round.
 
-    ai hear -f srt lecture.mkv | ai sum -s chapters`
+    ai hear lecture.mkv | ai recap -s chapters
+    ai hear -l en -r ~/podcasts                 each episode.srt beside it
+    ai hear --files-from hear.list              the episodes a list names`
 )
+
+// formats are what --format takes, the first being the default.
+var formats = []string{"srt", "text", "json", "vtt"}
 
 // Long is the help text. It ends with this machine's CPUs and the thread count
 // a run would take from them, so --threads is chosen against the real number
 // rather than a guess; a struct tag has to be a literal and cannot say it.
 //
 // Every run of ai builds this text, whatever the subcommand, so a bad
-// AI_ASR_THREADS is reported in it rather than on standard error: ai sum has
+// AI_ASR_THREADS is reported in it rather than on standard error: ai recap has
 // no business warning about a whisper setting.
 func Long() string {
 	var bad string
@@ -70,10 +78,10 @@ type Command struct {
 	ctx context.Context
 
 	Model   string `short:"m" long:"model" value-name:"NAME" description:"a role (asr, asr-fast) or an explicit whisper model (large-v3-turbo, base.en)"`
-	Lang    string `short:"l" long:"lang" value-name:"CODE" description:"language hint such as ru or en; empty autodetects"`
-	Format  string `short:"f" long:"format" default:"text" choice:"text" choice:"json" choice:"srt" choice:"vtt" description:"output format"` //nolint:staticcheck // go-flags takes one choice tag per allowed value; SA5008 reads the repeat as a mistake
+	Lang    string `short:"l" long:"lang" value-name:"CODE" description:"the language spoken, such as ru or en; empty autodetects"`
+	To      string `short:"t" long:"to" value-name:"en" description:"translate the speech while transcribing; whisper translates only into English"`
+	Format  string `long:"format" choice:"srt" choice:"text" choice:"json" choice:"vtt" description:"output format; defaults to the extension of -o, else srt"` //nolint:staticcheck // go-flags takes one choice tag per allowed value; SA5008 reads the repeat as a mistake
 	Prompt  string `short:"p" long:"prompt" value-name:"TEXT" description:"seed the decoder with prior context: terminology, names, acronyms"`
-	Xlate   bool   `short:"t" long:"translate" description:"translate the speech to English (whisper translates only into English)"`
 	Words   bool   `long:"words" description:"include word-level timestamps (json and vtt)"`
 	Exts    string `long:"ext" default:"mp3,mp4,wav,m4a,flac,ogg,opus,mkv,avi,mov,wmv,flv,webm,m4v,mpg,mpeg,aac" description:"comma-separated extensions to accept when walking directories"`
 	Suffix  string `long:"suffix" value-name:"S" description:"append this to each output base name"`
@@ -94,18 +102,24 @@ func (c *Command) Execute([]string) error {
 	if err := c.Check(); err != nil {
 		return err
 	}
+	if c.To != "" && !strings.EqualFold(c.To, "en") {
+		return cli.Usagef("-t %s: whisper translates only into English; "+
+			"transcribe, then ai tr -t %s", c.To, c.To)
+	}
+	c.Format = cli.Format(c.Format, c.Output, formats[0], formats...)
 
 	p := cli.NewPrinter(Name, c.Quiet)
 
 	jobs, err := cli.Jobs(walk.Request{
-		Args:    c.Args.Files,
-		Recurse: c.Recurse,
-		Exts:    c.Exts,
-		Out:     c.Out,
-		OutDir:  c.OutDir,
-		Suffix:  c.Suffix,
-		OutExt:  cli.FormatExt(c.Format),
-		Report:  p.Printf,
+		Args:      c.Args.Files,
+		FilesFrom: c.FilesFrom,
+		Recurse:   c.Recursive,
+		Exts:      c.Exts,
+		Out:       c.Output,
+		OutDir:    c.OutputDir,
+		Suffix:    c.Suffix,
+		OutExt:    cli.FormatExt(c.Format),
+		Report:    p.Printf,
 	})
 	if err != nil {
 		return err
@@ -115,17 +129,18 @@ func (c *Command) Execute([]string) error {
 		return nil
 	}
 
+	// Before the model is loaded, not inside the run loop: a resumed batch
+	// with nothing left to do should not pay for the load to discover that.
+	// And before the plan, so that -n shows what a run would really do.
+	jobs, err = cli.Pending(jobs, c.Force, p)
+	if err != nil {
+		return err
+	}
+
 	model := config.Resolve(c.Model, config.RoleASR)
 	if c.DryRun {
 		c.describe(jobs, model, c.threads(p))
 		return nil
-	}
-
-	// Before the model is loaded, not inside the run loop: a resumed batch
-	// with nothing left to do should not pay for the load to discover that.
-	jobs, err = cli.Pending(jobs, c.Force, p)
-	if err != nil {
-		return err
 	}
 	if len(jobs) == 0 {
 		return nil
@@ -153,17 +168,9 @@ func (c *Command) one(eng *asr.Engine, p *cli.Printer, j walk.Job) error {
 		return err
 	}
 
-	w, closeOut, err := cli.OpenOutput(j.Out)
-	if err != nil {
-		return err
-	}
-	if err := render(w, tr, c.Format); err != nil {
-		// The write error is the one worth reporting; a close failure on top of
-		// it would only hide it.
-		_ = closeOut()
-		return err
-	}
-	return closeOut()
+	return cli.WriteOutput(j.Out, func(w io.Writer) error {
+		return render(w, tr, c.Format)
+	})
 }
 
 // decode transcribes one input. Standard input can only be streamed, which
@@ -180,7 +187,7 @@ func (c *Command) options(p *cli.Printer) asr.Options {
 	o := asr.Options{
 		Language:  cmp.Or(c.Lang, config.Value("AI_LANG")),
 		Prompt:    c.Prompt,
-		Translate: c.Xlate,
+		Translate: c.To != "",
 		Words:     c.Words,
 	}
 	if !p.Quiet() {

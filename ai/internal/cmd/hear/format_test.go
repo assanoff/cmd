@@ -12,7 +12,7 @@ import (
 	"github.com/assanoff/cmd/ai/internal/subs"
 )
 
-// hear is the only writer of these files and tr and sum are the only readers,
+// hear is the only writer of these files and tr and recap are the only readers,
 // so the format contract spans two subcommands and is held by package subs.
 // These tests are what keeps the two halves honest.
 

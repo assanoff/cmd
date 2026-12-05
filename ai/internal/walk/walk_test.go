@@ -128,7 +128,7 @@ func TestRecurseDescends(t *testing.T) {
 	}
 }
 
-// -O must not flatten a tree into one directory: two files called c.txt in
+// -d must not flatten a tree into one directory: two files called c.txt in
 // different places would overwrite each other.
 func TestOutDirPreservesLayout(t *testing.T) {
 	root := tree(t, "deep/c.txt")
@@ -136,7 +136,7 @@ func TestOutDirPreservesLayout(t *testing.T) {
 
 	jobs, err := Jobs(Request{
 		Args: []string{root}, Recurse: true, OutDir: out,
-		Exts: "txt", OutExt: ".txt", Suffix: "-sum",
+		Exts: "txt", OutExt: ".txt", Suffix: "-recap",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -145,17 +145,17 @@ func TestOutDirPreservesLayout(t *testing.T) {
 		t.Fatalf("got %d jobs, want 1", len(jobs))
 	}
 
-	want := filepath.Join(out, "deep", "c-sum.txt")
+	want := filepath.Join(out, "deep", "c-recap.txt")
 	if jobs[0].Out != want {
 		t.Errorf("Out = %q, want %q", jobs[0].Out, want)
 	}
 }
 
-// Without -O a result lands beside its source.
+// Without -d a result lands beside its source.
 func TestBatchWritesBesideTheSource(t *testing.T) {
 	root := tree(t, "a.txt", "b.txt")
 
-	jobs, err := Jobs(Request{Args: []string{root}, Exts: "txt", OutExt: ".txt", Suffix: "-sum"})
+	jobs, err := Jobs(Request{Args: []string{root}, Exts: "txt", OutExt: ".txt", Suffix: "-recap"})
 	if err != nil {
 		t.Fatal(err)
 	}

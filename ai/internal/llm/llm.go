@@ -7,7 +7,7 @@
 // It owns inference only. Installing and inspecting the model stack is package
 // stack's job, and that one talks to the SDK's tools packages directly.
 //
-// ask, sum and tr all run text models, and each used to carry its own copy of
+// ask, recap and tr all run text models, and each used to carry its own copy of
 // the setup dance — pick a llama.cpp bundle, download it, initialize, open the
 // model store, download the model, load it with AutoTune. Three copies meant
 // three places to edit when the SDK moved, and they had already drifted in

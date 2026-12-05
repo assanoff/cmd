@@ -6,10 +6,10 @@
 //
 // Subtitles are how a timestamp travels through the pipeline. hear writes
 // plain text without times and SubRip with them; tr translates the words and
-// leaves the timings alone; sum reads the file back as timestamped prose,
+// leaves the timings alone; recap reads the file back as timestamped prose,
 // which is what makes a chapter list say where each chapter starts.
 //
-// sum and tr used to hold two copies of the parser, and ai-sum's copy said so
+// recap and tr used to hold two copies of the parser, and ai-sum's copy said so
 // in a comment: "if the cue format handling changes there, it changes here
 // too". It never did. This is that one copy.
 package subs
@@ -23,7 +23,7 @@ import (
 
 // Cue is one subtitle entry: everything before the text, then the text. The
 // header is carried through untouched, which is the whole point of translating
-// with --keep-format — timings are data, not prose, and a model asked to
+// subtitles — timings are data, not prose, and a model asked to
 // translate them will eventually round one.
 type Cue struct {
 	Header []string // index line and timing line for SubRip, timing line for WebVTT
@@ -32,7 +32,7 @@ type Cue struct {
 
 // Is reports whether text looks like SubRip or WebVTT. Detection is by content
 // rather than by file extension so that a piped stream works too: hear writes
-// SubRip to standard output and sum has to recognize it there, where there is
+// SubRip to standard output and recap has to recognize it there, where there is
 // no file name to look at.
 func Is(text string) bool {
 	if strings.HasPrefix(strings.TrimSpace(text), "WEBVTT") {
@@ -216,7 +216,7 @@ func ParseStamp(s string) (time.Duration, bool) {
 // puts a comma before the fraction, WebVTT a period.
 //
 // It lives beside the parser on purpose. hear writes these files and tr and
-// sum read them back, so the two halves of the format have to agree; they
+// recap read them back, so the two halves of the format have to agree; they
 // agree by being one package.
 func FormatStamp(d time.Duration, sep string) string {
 	if d < 0 {

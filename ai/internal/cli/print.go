@@ -22,7 +22,7 @@ type Printer struct {
 	quiet  bool
 }
 
-// NewPrinter returns a printer labelled with name, such as "ai sum".
+// NewPrinter returns a printer labelled with name, such as "ai recap".
 func NewPrinter(name string, quiet bool) *Printer {
 	return &Printer{prefix: name + ": ", quiet: quiet}
 }

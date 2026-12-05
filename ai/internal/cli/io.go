@@ -5,6 +5,7 @@
 package cli
 
 import (
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -44,22 +45,48 @@ func OpenInput(in string) (io.Reader, func(), error) {
 	return f, func() { _ = f.Close() }, nil
 }
 
-// OpenOutput returns the destination writer and a closer that reports a write
-// error. An empty out means standard output, which is never closed.
-func OpenOutput(out string) (io.Writer, func() error, error) {
+// WriteOutput runs write against the destination out, where an empty out is
+// standard output.
+//
+// A file appears whole or not at all. write goes to a temporary file beside
+// out, which is renamed over it only once write has succeeded; a failure or
+// an interrupt removes it instead. The skip-what-exists rule depends on this:
+// a half-written transcript left by Ctrl-C would otherwise count as done, and
+// the next run would skip it for good.
+func WriteOutput(out string, write func(io.Writer) error) error {
 	if out == "" {
-		return os.Stdout, func() error { return nil }, nil
+		return write(os.Stdout)
 	}
-	if dir := filepath.Dir(out); dir != "" && dir != "." {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return nil, nil, err
-		}
+
+	dir := filepath.Dir(out)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
 	}
-	f, err := os.Create(out)
+	// Hidden, and ending in .tmp, so that no directory walk with an --ext
+	// list takes a leftover for an input; one is left only by a kill -9.
+	f, err := os.CreateTemp(dir, "."+filepath.Base(out)+".*.tmp")
 	if err != nil {
-		return nil, nil, err
+		return err
 	}
-	return f, f.Close, nil
+	tmp := f.Name()
+
+	err = write(f)
+	if err == nil {
+		// CreateTemp makes the file private to its owner; the result is an
+		// ordinary file, readable by whatever serves it.
+		err = f.Chmod(0o644)
+	}
+	err = errors.Join(err, f.Close())
+	if err == nil {
+		err = os.Rename(tmp, out)
+	}
+	if err != nil {
+		// The error worth reporting is the one above; a temporary file that
+		// cannot be removed is a lesser thing.
+		_ = os.Remove(tmp)
+		return err
+	}
+	return nil
 }
 
 // skipExisting honours the default of leaving finished work alone, so
@@ -70,7 +97,7 @@ func skipExisting(out string, force bool, p *Printer, in string) (bool, error) {
 	}
 	switch _, err := os.Stat(out); {
 	case err == nil:
-		p.Printf("skip %s: %s exists (use --force)", in, out)
+		p.Printf("skip %s: %s exists (-f redoes it)", in, out)
 		return true, nil
 	case os.IsNotExist(err):
 		return false, nil

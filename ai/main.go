@@ -18,10 +18,11 @@ import (
 
 	"github.com/assanoff/cmd/ai/internal/cli"
 	"github.com/assanoff/cmd/ai/internal/cmd/ask"
+	"github.com/assanoff/cmd/ai/internal/cmd/embed"
 	"github.com/assanoff/cmd/ai/internal/cmd/hear"
+	"github.com/assanoff/cmd/ai/internal/cmd/recap"
 	"github.com/assanoff/cmd/ai/internal/cmd/seek"
 	"github.com/assanoff/cmd/ai/internal/cmd/stack"
-	"github.com/assanoff/cmd/ai/internal/cmd/sum"
 	"github.com/assanoff/cmd/ai/internal/cmd/tr"
 )
 
@@ -70,6 +71,14 @@ func run(ctx context.Context, args []string) int {
 		cmd.SubcommandsOptional = c.verb
 	}
 
+	// Before parsing: go-flags would read the flags of an old subcommand as
+	// the top level's and report the first one as unknown, which says
+	// nothing about the name that actually changed.
+	if old, to, ok := renamedIn(args); ok {
+		log.Printf("%q is %q since ai 0.7; see \"ai %s -h\"", old, to, to)
+		return cli.ExitUsage
+	}
+
 	rest, err := parser.ParseArgs(args)
 	if err != nil {
 		if fe, ok := errors.AsType[*flags.Error](err); ok {
@@ -106,6 +115,28 @@ func run(ctx context.Context, args []string) int {
 	return 0
 }
 
+// renamed maps an old subcommand name to its new one, so that a script written
+// against the old name is told what to change rather than shown the whole
+// help.
+var renamed = map[string]string{"sum": "recap"}
+
+// renamedIn finds an old subcommand name in a command line. The subcommand is
+// the first argument that is not a flag: the top level's only flag is
+// --version, which takes no value.
+func renamedIn(args []string) (old, to string, ok bool) {
+	for _, a := range args {
+		if a == "--" {
+			return "", "", false
+		}
+		if strings.HasPrefix(a, "-") {
+			continue
+		}
+		to, ok = renamed[a]
+		return a, to, ok
+	}
+	return "", "", false
+}
+
 // subcommand is one entry in the dispatch table. Keeping the table here rather
 // than in struct tags is what lets each subcommand be built with the run's
 // context.
@@ -124,8 +155,9 @@ func subcommands(ctx context.Context) []subcommand {
 	return []subcommand{
 		{"hear", hear.Short, hear.Long(), hear.New(ctx), false},
 		{"ask", ask.Short, ask.Long, ask.New(ctx), false},
-		{"sum", sum.Short, sum.Long, sum.New(ctx), false},
+		{"recap", recap.Short, recap.Long, recap.New(ctx), false},
 		{"tr", tr.Short, tr.Long, tr.New(ctx), false},
+		{"embed", embed.Short, embed.Long, embed.New(ctx), false},
 		{"seek", seek.Short, seek.Long, seek.New(ctx), true},
 		{"stack", stack.Short, stack.Long, stack.New(ctx), false},
 		// A pointer, like every other entry: go-flags scans the struct by
@@ -152,7 +184,7 @@ libraries under ~/.kronk are shared with the kronk command and the Kronk model
 server, and Kronk, its yzma binding and llama.cpp are only tested together.`
 
 // helpFor names the -h that would explain the mistake just made. A bad flag of
-// "ai sum" is explained by "ai sum -h", not by the top-level help, and the
+// "ai recap" is explained by "ai recap -h", not by the top-level help, and the
 // parser already knows which subcommand it had reached.
 func helpFor(parser *flags.Parser) string {
 	var name strings.Builder
@@ -179,11 +211,15 @@ inference in this process.
 Every subcommand reads standard input and writes standard output when given no
 file arguments, so they compose:
 
-    ai hear lecture.mkv | ai tr -t en | ai sum -s brief
+    ai hear lecture.mkv | ai tr -t en | ai recap -s brief
 
-Given file or directory arguments they process those instead, loading the
-model once for the whole batch. Roles (fast, smart, asr, ...) map to concrete
-model names through ~/.config/ai/config, so no subcommand hard-codes a model.
+Given file or directory arguments, or a list of files with --files-from, they
+process those instead, loading the model once for the whole batch. Each
+result goes beside its input; one that exists is skipped unless -f is given,
+and -n prints the plan without running it.
+
+Roles (fast, smart, asr, ...) map to concrete model names through
+~/.config/ai/config, so no subcommand hard-codes a model.
 
 Exit status is 0 on success, 1 on a failure, 2 on a usage error, and 3 when
 the llama.cpp or whisper.cpp libraries or the requested model are not

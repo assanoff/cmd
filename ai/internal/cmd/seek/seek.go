@@ -35,11 +35,11 @@ meaning as well as by words:
 
     ai seek index -r ~/podcasts       transcribe and index, once
     ai seek "talked about taxes"      the places, best first
-    ai seek "про налоги" -f json      the same for a script
+    ai seek --format json "про налоги"    the same for a script
     ai seek web                       the same in a browser, with a player
 
 index takes the transcript beside a file when there is one — the .srt or .vtt
-"ai hear -f srt" writes — and runs whisper when there is not. Each file is cut
+"ai hear" writes — and runs whisper when there is not. Each file is cut
 into minute-long overlapping passages, and each passage is embedded by the
 embed role's model and stored with its words in one SQLite file: --db, else
 AI_SEEK_DB, else ~/.local/share/ai/seek.db.
@@ -53,14 +53,15 @@ query that is also the name of a subcommand goes after --: ai seek -- web.`
 
 // Command is the subcommand group. Given no subcommand of its own it searches,
 // which is what "ai seek <query>" reads as. Its flags are the group's, so the
-// nested subcommands take them too: "ai seek ls -f json", "ai seek web --db x".
+// nested subcommands take them too: "ai seek ls --format json", "ai seek web
+// --db x".
 type Command struct {
 	ctx context.Context
 
 	DB     string `long:"db" value-name:"FILE" description:"the index; defaults to $AI_SEEK_DB, else ~/.local/share/ai/seek.db"`
-	Limit  int    `short:"n" long:"limit" default:"10" value-name:"N" description:"how many places a search returns"`
-	Format string `short:"f" long:"format" default:"text" choice:"text" choice:"json" description:"output format"` //nolint:staticcheck // go-flags takes one choice tag per allowed value; SA5008 reads the repeat as a mistake
-	Quiet  bool   `short:"q" long:"quiet" description:"suppress progress on standard error"`
+	Limit  int    `short:"L" long:"limit" default:"10" value-name:"N" description:"how many places a search returns"`
+	Format string `long:"format" default:"text" choice:"text" choice:"json" description:"output format"` //nolint:staticcheck // go-flags takes one choice tag per allowed value; SA5008 reads the repeat as a mistake
+	Quiet  bool   `short:"q" long:"quiet" description:"report nothing but errors"`
 
 	Index  *indexCommand  `command:"index" description:"Transcribe and index media files"`
 	Web    *webCommand    `command:"web" description:"Search in a browser, and play what was found"`

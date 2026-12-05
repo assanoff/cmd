@@ -33,6 +33,83 @@ script has to change; only the generated help disagrees with the prose. The
 nobody would guess and a `gup update` that silently drops it, which is a worse
 trade than the mismatch.
 
+## Platform
+
+`ai` and `fm` began as one podcast pipeline. They are becoming a set of media
+tools that applications are built from, in two layers:
+
+```
+apps    fm     podcasts             serve · gen · init · add
+        am     notes and courses    add · serve
+        ────────── contracts: files beside the media, formats, flags ──────────
+tools   ai     models               hear · tr · recap · ask · embed · img · stack
+        seek   the index            index · find · ls · rm
+        media  ffmpeg and yt-dlp    fetch · audio · cover · mix · trim · chapters
+```
+
+`seek`, `media`, `am` and `ai img` are planned; until `seek` arrives, the index
+is `ai seek`.
+
+**Tools** do one thing and do not know who called them. Subcommands share a
+tool when they share state: the models, the index, the ffmpeg and yt-dlp
+toolchain. Tools never import each other. One reaches another only through a
+command named in the environment: `seek` gets its vectors from `$SEEK_EMBED`,
+`ai embed` unless set, and without it searches by words alone.
+
+**Apps** know a task and a folder layout, and compose the tools. A command
+belongs in an app only if it adds what only that app knows. `fm serve` knows
+shows, feeds and the GUIDs a phone subscribed to. Transcribing, indexing or
+writing chapters into a file knows none of that, so each of those is a tool's
+job. `fm` and `am` are separate programs and share nothing but the tools.
+Kronk lives only in `ai` and SQLite only in `seek`; the apps link neither.
+
+### Contracts
+
+- Results sit beside the media under its base name: `talk.mp3` gets
+  `talk.srt`, `talk.txt`, `talk.md`, `talk.jpg`, and in `fm` `talk.pl`.
+- An index lives in `.seek/` at the root of the directory it covers. `seek
+  find` looks for it upwards from the current directory, the way git finds
+  `.git`.
+- SRT carries timed text, JSON Lines carries records, Markdown carries notes,
+  and chapters are `0:00:00 Title` lines.
+- A pipe joins programs when the chain runs at most one model. Between two
+  models the hand-off goes through files; otherwise both sit in memory at once.
+
+### Flags
+
+Flags follow POSIX utility syntax with GNU long names. A letter in this table
+means the same thing in every tool and app:
+
+| Flag | Meaning |
+| ---- | ------- |
+| `-h, --help` | help |
+| `--version` | version |
+| `-q, --quiet` | report errors only |
+| `-n, --dry-run` | say what would be done, change nothing |
+| `-f, --force` | do it again although the result is there |
+| `-r, --recursive` | descend into directory arguments |
+| `-o, --output FILE` | write the result to FILE |
+| `-d, --output-dir DIR` | write the results below DIR |
+| `-C DIR` | run as if started in DIR |
+| `--files-from FILE` | read the input paths from FILE, `-` for standard input |
+| `--format FMT` | output format; `-o` implies it from the extension |
+
+The inputs are operands, not flags: files and directories as arguments, `-` for
+standard input. A `--files-from` list has one path per line, relative to the
+list's directory; `#` starts a comment and globs are expanded. Every command
+that writes is idempotent: whatever is there and up to date is left alone.
+
+Results go to standard output and progress to standard error. The exit status
+is 0 on success, 1 on failure and 2 on a usage mistake; `ai` adds 3 for a model
+stack that is not installed.
+
+A command's own letters are its own but never one of the above. In `ai`, `-m`
+is the model, `-l` the input's language and `-t` the output's.
+
+Flags are parsed with the standard library's `flag`: it does not group `-rn`,
+and flags come before the operands, as POSIX has it. `ai`, with seven
+subcommands and dozens of flags, uses go-flags instead.
+
 ## ai
 
 `ai` runs language and speech models locally through
@@ -43,8 +120,9 @@ libraries and model files on first use and runs inference in-process.
 ```
 ai hear    transcribe speech to text
 ai ask     run one prompt against a local language model
-ai sum     summarize text, map-reduce over long input
+ai recap   summarize text, map-reduce over long input
 ai tr      translate text
+ai embed   turn lines of text into vectors
 ai seek    find where something was said in audio and video
 ai stack   install and maintain the local model stack
 ```
@@ -53,21 +131,39 @@ Each reads standard input and writes standard output when given no arguments,
 so they compose:
 
 ```sh
-ai hear lecture.mkv | ai tr -t en | ai sum -s brief
+ai hear lecture.mkv | ai tr -t en | ai recap -s brief
 ```
 
-Times travel through the pipeline as subtitles. `ai hear -f srt` writes them,
-`ai tr --keep-format` translates the words and leaves the timings alone, and
-`ai sum` reads subtitles as timestamped prose — which is what makes a chapter
-list say where each chapter starts:
+Times travel through the pipeline as subtitles. `ai hear` writes SubRip unless
+`--format` says otherwise, `ai tr` translates the words of subtitles and leaves
+the timings alone, and `ai recap` reads subtitles as timestamped prose — which
+is what makes a chapter list say where each chapter starts:
 
 ```sh
-ai hear -f srt lecture.mkv | ai sum -s brief,terms,chapters,facts,tips -f md
+ai hear lecture.mkv | ai recap -s brief,terms,chapters,facts,tips
 ```
 
-Given file or directory arguments they process those instead, loading the model
-once for the whole batch. Roles (`fast`, `smart`, `asr`, ...) map to concrete
-model names through `~/.config/ai/config`, so nothing hard-codes a model.
+Given file or directory arguments, or a list of files with `--files-from`, they
+process those instead, loading the model once for the whole batch. Each result
+goes beside its input, written whole or not at all; one that is already there
+is skipped unless `-f` is given, and `-n` prints the plan.
+
+```sh
+ai hear -l en -r ~/podcasts           # every episode.srt beside its audio
+ai hear --files-from radio/hear.list  # the episodes a list names
+ai recap -s chapters -d notes talks/  # talks/x.srt -> notes/x-recap.md
+```
+
+Roles (`fast`, `smart`, `asr`, ...) map to concrete model names through
+`~/.config/ai/config`, so nothing hard-codes a model.
+
+`ai embed` turns lines into vectors, one JSON line each, and keeps the model
+loaded for as long as its input is open; it is what `seek` will run as a
+co-process.
+
+```sh
+printf 'talked about taxes\n' | ai embed --query
+```
 
 `ai seek` turns a folder of recordings into something you can search by what
 was said — "talked about taxes" finds the minute where taxes came up, in
@@ -76,11 +172,11 @@ whichever episode and whichever language it was:
 ```sh
 ai seek index -r ~/podcasts       # transcribe and index, once
 ai seek "talked about taxes"      # times and files, best first
-ai seek "про налоги" -f json      # the same for a script
+ai seek --format json "про налоги"   # the same for a script
 ai seek web                       # in a browser, with a player at the moment
 ```
 
-A file with a transcript beside it (`ai hear -f srt`) is not transcribed again.
+A file with a transcript beside it (`ai hear`) is not transcribed again.
 The index is one SQLite file, `~/.local/share/ai/seek.db` unless `--db` or
 `AI_SEEK_DB` says otherwise: sqlite-vec holds a vector per minute of speech and
 FTS5 its words, so a search finds both what was meant and the exact names and
@@ -109,7 +205,7 @@ ai/
     chunk/  subs/  walk/  prompt/
     index/                the seek index: SQLite, sqlite-vec and FTS5
     cmd/
-      ask/  hear/  sum/  tr/  seek/  stack/
+      ask/  embed/  hear/  recap/  tr/  seek/  stack/
 ```
 
 This was five commands in five modules before (`ai-ask`, `ai-hear`, `ai-sum`,

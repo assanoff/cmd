@@ -32,12 +32,21 @@ func (e *Engine) EmbedDocs(ctx context.Context, texts []string) ([][]float32, er
 // Without the prefix the query lands among passages that look like it — other
 // short questions — rather than among those that answer it.
 func (e *Engine) EmbedQuery(ctx context.Context, q string) ([]float32, error) {
-	query, _ := prefixes(e.name)
-	vecs, err := e.embed(ctx, []string{query + q})
+	vecs, err := e.EmbedQueries(ctx, []string{q})
 	if err != nil {
 		return nil, err
 	}
 	return vecs[0], nil
+}
+
+// EmbedQueries returns one query vector per text, in order; see EmbedQuery.
+func (e *Engine) EmbedQueries(ctx context.Context, qs []string) ([][]float32, error) {
+	query, _ := prefixes(e.name)
+	in := make([]string, len(qs))
+	for i, q := range qs {
+		in[i] = query + q
+	}
+	return e.embed(ctx, in)
 }
 
 func (e *Engine) embed(ctx context.Context, in []string) ([][]float32, error) {

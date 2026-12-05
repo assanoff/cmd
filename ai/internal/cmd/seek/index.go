@@ -54,8 +54,8 @@ type indexCommand struct {
 	Lang    string `short:"l" long:"lang" value-name:"CODE" description:"language hint for whisper, such as ru; empty autodetects"`
 	Threads int    `long:"threads" value-name:"N" description:"CPU threads for whisper; defaults to $AI_ASR_THREADS, else every core but two"`
 	Exts    string `long:"ext" default:"mp3,mp4,wav,m4a,flac,ogg,opus,mkv,avi,mov,wmv,flv,webm,m4v,mpg,mpeg,aac" description:"comma-separated extensions to accept when walking directories"`
-	Recurse bool   `short:"r" long:"recurse" description:"descend into subdirectories of directory arguments"`
-	Force   bool   `long:"force" description:"index again the files that are indexed and unchanged"`
+	Recurse bool   `short:"r" long:"recursive" description:"descend into subdirectories of directory arguments"`
+	Force   bool   `short:"f" long:"force" description:"index again the files that are indexed and unchanged"`
 	DryRun  bool   `short:"n" long:"dry-run" description:"print the plan and exit without loading a model"`
 
 	Args struct {

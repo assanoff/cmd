@@ -13,8 +13,9 @@ The commands are:
 
 	hear    transcribe speech to text
 	ask     run one prompt against a local language model
-	sum     summarize text, map-reduce over long input
+	recap   summarize text, map-reduce over long input
 	tr      translate text
+	embed   turn lines of text into vectors
 	seek    find where something was said in audio and video
 	stack   install and maintain the local model stack
 
@@ -30,26 +31,53 @@ llama.cpp or whisper.cpp bundle for this machine and the requested model into
 Every command reads standard input and writes standard output when given no
 file arguments, so they compose:
 
-	ai hear lecture.mkv | ai tr | ai sum -s brief
+	ai hear lecture.mkv | ai tr | ai recap -s brief
 
-Times travel through the pipeline as subtitles. "ai hear -f srt" writes them,
-"ai tr --keep-format" translates the words and leaves the timings alone, and
-"ai sum" reads subtitles as timestamped prose — which is what makes a chapter
-list say where each chapter starts:
+Times travel through the pipeline as subtitles. "ai hear" writes SubRip unless
+--format says otherwise, "ai tr" translates the words of subtitles and leaves
+the timings alone, and "ai recap" reads subtitles as timestamped prose — which
+is what makes a chapter list say where each chapter starts:
 
-	ai hear -f srt lecture.mkv | ai sum -s brief,terms,chapters,facts,tips -f md
+	ai hear lecture.mkv | ai recap -s brief,terms,chapters,facts,tips
 
-Given file or directory arguments the commands process those instead. The
-model is loaded once for the whole run, so a batch does not pay the load cost
-per file. A directory contributes the files directly inside it that match
---ext; add -r to descend into subdirectories.
+Given file or directory arguments, or a list with --files-from, the commands
+process those instead. The model is loaded once for the whole run, so a batch
+does not pay the load cost per file. A directory contributes the files
+directly inside it that match --ext; add -r to descend into subdirectories.
 
-A single input writes to standard output, or to -o. Several inputs each get
-their own file: next to the source by default, or below -O with the input
-layout preserved. In that batch mode standard output carries the resulting
-paths, one per line. Existing files are skipped unless --force is given, so
-re-running an interrupted batch only does what is left. Use -n to print the
-plan and exit without asking a model anything.
+A list has one path per line, relative to the directory the list is in. A #
+at the start of a line or after a blank begins a comment, so a list keeps the
+inputs it does not want this time commented out with a note beside them. A
+line may be a glob, which chooses among files by --ext as a directory does:
+
+	# radio/hear.list
+	gta3/Chatterbox_FM.mp3     # 59:03
+	# gta3/Head_Radio.mp3      # music, nothing to transcribe
+	talk_radio/WCTR*
+
+A single file argument writes to standard output, or to -o. Anything else is a
+batch: each input gets its own file, next to the source by default or below -d
+with the input layout preserved, and standard output carries the resulting
+paths, one per line. A file appears whole or not at all: it is written beside
+its destination and renamed into place, so an interrupt leaves nothing behind.
+Existing files are skipped unless -f is given, so re-running an interrupted
+batch only does what is left. Use -n to print the plan and exit without asking
+a model anything.
+
+The format is --format, else the one the extension of -o names, else the
+command's own: SubRip for hear, text for ask; a summary is always Markdown.
+
+# Vectors
+
+embed turns each line of its input into one JSON line, its vector by the model
+of the embed role and the name of that model:
+
+	printf 'talked about taxes\n' | ai embed --query
+
+The model stays loaded while the input is open and each line is answered as
+soon as it is read, so a program can keep one embed running beside it as a
+co-process. --query marks the lines as search queries rather than passages,
+which the asymmetric models this is used with embed differently.
 
 # Searching recordings
 
@@ -58,18 +86,18 @@ by meaning as well as by words:
 
 	ai seek index -r ~/podcasts
 	ai seek "talked about taxes"
-	ai seek "про налоги" -f json -n 5
+	ai seek --format json -L 5 "про налоги"
 	ai seek web
 
-index uses the transcript beside a file when "ai hear -f srt" left one there,
+index uses the transcript beside a file when "ai hear" left one there,
 and runs whisper when it did not. Each transcript is cut into minute-long
 overlapping passages, embedded by the model of the embed role, and stored in
 one SQLite file with sqlite-vec for the vectors and FTS5 for the words; both
 are the CGo-free builds from modernc.org. A search merges the passages nearest
 to the query with those that share its words, and prints each as a file and
 the time in it: not the start of the passage but the ten seconds of it nearest
-the query, whose vectors were stored beside the passages'. web serves the same search on localhost, with a player that opens at the
-moment found.
+the query, whose vectors were stored beside the passages'. web serves the same
+search on localhost, with a player that opens at the moment found.
 
 An index belongs to the embedding model that built it: a search loads that
 model whatever the embed role says now, and index refuses to add vectors from
@@ -105,6 +133,11 @@ failing input does not stop the others; the run still ends with status 1.
 Flags are GNU style: -m or --model, --max-tokens with two dashes, and a value
 may be attached with = or given as the next argument. Flags may follow the
 file arguments as well as precede them.
+
+The common letters mean what they mean in every tool of this repository: -f
+force, -n a dry run, -q quiet, -r recursive, -o the output file, -d the output
+directory. Of ai's own, -m is the model, -l the language of the input and -t
+the language of the output.
 
 # Layout
 

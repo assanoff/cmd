@@ -2,7 +2,7 @@
 // Use of this source code is governed by an MIT-style
 // license that can be found in the LICENSE file.
 
-package sum
+package recap
 
 import (
 	"embed"
@@ -29,7 +29,7 @@ func render(name, lang string) (string, error) {
 	return prompt.Render(prompts, name, struct{ Lang string }{Lang: prompt.Name(lang)})
 }
 
-// styles are the summary shapes sum knows, in the order they read best as
+// styles are the summary shapes recap knows, in the order they read best as
 // sections of one document: the point first, then the vocabulary needed to
 // follow it, then the body, then what the body adds up to, then the details
 // worth keeping. The map style is not one of them: it compresses a chunk on

@@ -27,17 +27,17 @@ const (
 	Short = "Translate text with a local language model"
 	Long  = `Translates text with a local language model.
 
-With no -t the target is $AI_OUT_LANG, the same language ai sum writes in: the
+With no -t the target is $AI_OUT_LANG, the same language ai recap writes in: the
 recording is usually the thing not in the language you read, so translating
 towards yourself is the common direction and naming it every time is noise.
 Name one with -t to go the other way.
 
 With no file arguments tr reads standard input and writes the translation to
-standard output. Given subtitles and --keep-format it translates only the
-spoken text and leaves every timing untouched, which is what lets times
+standard output. Subtitles are recognized by their content: tr translates only
+the spoken text and leaves every timing untouched, which is what lets times
 survive a pipeline:
 
-    ai hear -f srt talk.mkv | ai tr --keep-format | ai sum -s chapters`
+    ai hear talk.mkv | ai tr | ai recap -s chapters`
 )
 
 // defaultOutLang is the target language when neither -t nor AI_OUT_LANG says
@@ -45,7 +45,7 @@ survive a pipeline:
 // has set AI_OUT_LANG never reaches it.
 const defaultOutLang = "ru"
 
-// defaultMapTokens is the size of one translation piece. Smaller than sum's
+// defaultMapTokens is the size of one translation piece. Smaller than recap's
 // chunk because the answer here is as long as the input rather than a summary
 // of it, and both have to fit in the context window at once.
 const defaultMapTokens = 2000
@@ -54,16 +54,15 @@ const defaultMapTokens = 2000
 type Command struct {
 	ctx context.Context
 
-	To         string  `short:"t" long:"to" value-name:"CODE" description:"language to translate into, by short code such as ru or en; defaults to $AI_OUT_LANG"`
-	From       string  `short:"F" long:"from" value-name:"CODE" description:"source language; empty lets the model work it out"`
-	Model      string  `short:"m" long:"model" value-name:"NAME" description:"a role (fast, smart, code) or a canonical provider/modelID"`
-	KeepFormat bool    `long:"keep-format" description:"for srt and vtt input, translate only the text and leave every timing alone"`
-	MapTokens  int     `long:"map-tokens" description:"chunk size in tokens for long input; defaults to $AI_MAP_TOKENS"`
-	Temp       float64 `short:"T" long:"temperature" default:"-1" description:"sampling temperature; negative leaves the model default"`
-	MaxTokens  int     `long:"max-tokens" default:"4096" description:"cap each generation step in tokens"`
-	Think      bool    `long:"think" description:"let a reasoning model think (off by default: it does not reach the translation)"`
-	Exts       string  `long:"ext" default:"txt,md,srt,vtt" description:"comma-separated extensions to accept when walking directories"`
-	Suffix     string  `long:"suffix" value-name:"S" description:"append this to each output base name; defaults to the target language"`
+	To        string  `short:"t" long:"to" value-name:"CODE" description:"language to translate into, by short code such as ru or en; defaults to $AI_OUT_LANG"`
+	Lang      string  `short:"l" long:"lang" value-name:"CODE" description:"the language of the input; empty lets the model work it out"`
+	Model     string  `short:"m" long:"model" value-name:"NAME" description:"a role (fast, smart, code) or a canonical provider/modelID"`
+	MapTokens int     `long:"map-tokens" description:"chunk size in tokens for long input; defaults to $AI_MAP_TOKENS"`
+	Temp      float64 `short:"T" long:"temperature" default:"-1" description:"sampling temperature; negative leaves the model default"`
+	MaxTokens int     `long:"max-tokens" default:"4096" description:"cap each generation step in tokens"`
+	Think     bool    `long:"think" description:"let a reasoning model think (off by default: it does not reach the translation)"`
+	Exts      string  `long:"ext" default:"txt,md,srt,vtt" description:"comma-separated extensions to accept when walking directories"`
+	Suffix    string  `long:"suffix" value-name:"S" description:"append this to each output base name; defaults to the target language"`
 
 	cli.Batch
 
@@ -84,8 +83,8 @@ func (c *Command) Execute([]string) error {
 	// -t used to default to English, which had the direction backwards. The
 	// recording being translated is usually the one not in the language its
 	// reader wants, so the target is whatever that reader reads -- the same
-	// AI_OUT_LANG that decides what ai sum writes in. English stays as the last
-	// resort for a machine with no config at all.
+	// AI_OUT_LANG that decides what ai recap writes in. English stays as the
+	// last resort for a machine with no config at all.
 	to := strings.ToLower(strings.TrimSpace(cmp.Or(c.To, config.Value("AI_OUT_LANG"), defaultOutLang)))
 	if to == "" {
 		return cli.Usagef("-t needs a language code such as ru or en")
@@ -107,12 +106,13 @@ func (c *Command) Execute([]string) error {
 	}
 
 	jobs, err := cli.Jobs(walk.Request{
-		Args:    c.Args.Files,
-		Recurse: c.Recurse,
-		Exts:    c.Exts,
-		Out:     c.Out,
-		OutDir:  c.OutDir,
-		Suffix:  suffix,
+		Args:      c.Args.Files,
+		FilesFrom: c.FilesFrom,
+		Recurse:   c.Recursive,
+		Exts:      c.Exts,
+		Out:       c.Output,
+		OutDir:    c.OutputDir,
+		Suffix:    suffix,
 		// Unlike the other subcommands tr chooses no extension of its own:
 		// translating subtitles has to produce subtitles and translating
 		// markdown has to stay markdown. An empty OutExt keeps each input's.
@@ -127,17 +127,18 @@ func (c *Command) Execute([]string) error {
 		return nil
 	}
 
+	// Before the model is loaded, not inside the run loop: a resumed batch
+	// with nothing left to do should not pay for the load to discover that.
+	// And before the plan, so that -n shows what a run would really do.
+	jobs, err = cli.Pending(jobs, c.Force, p)
+	if err != nil {
+		return err
+	}
+
 	model := config.Resolve(c.Model, config.RoleSmart)
 	if c.DryRun {
 		c.describe(jobs, model, to)
 		return nil
-	}
-
-	// Before the model is loaded, not inside the run loop: a resumed batch
-	// with nothing left to do should not pay for the load to discover that.
-	jobs, err = cli.Pending(jobs, c.Force, p)
-	if err != nil {
-		return err
 	}
 	if len(jobs) == 0 {
 		return nil
@@ -168,23 +169,22 @@ func (t translator) one(ctx context.Context, j walk.Job, limit int) error {
 
 	t.p.Printf("%s", cli.DescribeInput(j.In))
 
+	// Subtitles are translated cue by cue, never as prose. Until 0.7 that took
+	// --keep-format, but a model handed a whole .srt as text translates the
+	// timestamps too, and sooner or later rounds one; nobody asking for a
+	// translation of subtitles wants that, and since ai hear writes SubRip by
+	// default, subtitles are what tr is mostly given.
 	var out string
 	switch {
-	case t.cmd.KeepFormat && subs.Is(text):
+	case subs.Is(text):
 		preamble, cues := subs.Parse(text)
 		if len(cues) == 0 {
-			return errors.New("--keep-format was given but no subtitle cues were found")
+			return errors.New("input looks like subtitles but has no cues")
 		}
 		if err := t.cues(ctx, cues); err != nil {
 			return err
 		}
 		out = subs.Render(preamble, cues)
-
-	case t.cmd.KeepFormat:
-		// Saying nothing here would leave the user believing the timings were
-		// protected when there were none to protect.
-		t.p.Printf("%s: --keep-format ignored: not subtitles", cli.DescribeInput(j.In))
-		fallthrough
 
 	default:
 		out, err = t.text(ctx, text, limit)
@@ -194,17 +194,10 @@ func (t translator) one(ctx context.Context, j walk.Job, limit int) error {
 		out += "\n"
 	}
 
-	w, closeOut, err := cli.OpenOutput(j.Out)
-	if err != nil {
+	return cli.WriteOutput(j.Out, func(w io.Writer) error {
+		_, err := io.WriteString(w, out)
 		return err
-	}
-	if _, err := io.WriteString(w, out); err != nil {
-		// The write error is the one worth reporting; a close failure on top of
-		// it would only hide it.
-		_ = closeOut()
-		return err
-	}
-	return closeOut()
+	})
 }
 
 // mapTokens is the chunk size used when the input is longer than one call.
@@ -220,11 +213,10 @@ func (c *Command) mapTokens(p *cli.Printer) int {
 func (c *Command) describe(jobs []walk.Job, model, to string) {
 	fmt.Printf("model  %s\n", model)
 	fmt.Printf("into   %s\n", to)
-	if c.From == "" {
+	if c.Lang == "" {
 		fmt.Println("from   (detected)")
 	} else {
-		fmt.Printf("from   %s\n", c.From)
+		fmt.Printf("from   %s\n", c.Lang)
 	}
-	fmt.Printf("timing %v\n", c.KeepFormat)
 	cli.PrintPlan(jobs)
 }
