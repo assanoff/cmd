@@ -104,7 +104,8 @@ func hearJobs(args []string, sw *switches) ([]hearJob, error) {
 		sw.say("nothing is marked: uncomment episodes in a show's %s "+
 			"(fm init writes one)", library.HearList)
 	case ready > 0:
-		sw.say("%d of %d marked episodes have their transcript already", ready, marked)
+		sw.say("skipping %d of %s, transcribed already", ready,
+			feed.Count(marked, "marked episode"))
 	}
 	return jobs, nil
 }
@@ -178,14 +179,16 @@ func hear(ctx context.Context, jobs []hearJob, o *hearOpts) error {
 		for _, j := range jobs {
 			fmt.Println(j.out)
 		}
-		o.sw.say("would transcribe %d episodes, %s of audio", len(jobs), feed.Clock(total))
+		o.sw.say("would transcribe %s, %s of audio", feed.Count(len(jobs), "episode"),
+			feed.Clock(total))
 		return nil
 	}
 	ai, err := exec.LookPath(o.ai)
 	if err != nil {
 		return fmt.Errorf("ai is not installed: go install github.com/assanoff/cmd/ai@latest")
 	}
-	o.sw.say("transcribing %d episodes, %s of audio", len(jobs), feed.Clock(total))
+	o.sw.say("transcribing %s, %s of audio", feed.Count(len(jobs), "episode"),
+		feed.Clock(total))
 
 	var failed bool
 	for i, j := range jobs {

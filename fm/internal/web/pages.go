@@ -38,7 +38,7 @@ var funcs = template.FuncMap{
 	"secs":  secs,
 	"inc":   func(i int) int { return i + 1 },
 	"sub":   func(a, b time.Duration) time.Duration { return a - b },
-	"count": count,
+	"count": feed.Count,
 	"size":  size,
 	"paras": paras,
 }
@@ -301,14 +301,6 @@ func paras(s string) template.HTML {
 		b.WriteString("</p>")
 	}
 	return template.HTML(b.String()) //nolint:gosec // escaped above
-}
-
-// count writes "1 chapter" and "15 chapters".
-func count(n int, noun string) string {
-	if n == 1 {
-		return "1 " + noun
-	}
-	return strconv.Itoa(n) + " " + noun + "s"
 }
 
 // secs writes a time as seconds for a data attribute.

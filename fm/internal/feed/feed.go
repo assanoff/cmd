@@ -278,6 +278,15 @@ func Clock(d time.Duration) string {
 	return fmt.Sprintf("%d:%02d", s/60, s%60)
 }
 
+// Count writes "1 chapter" and "15 chapters", for a page and for what a
+// command says.
+func Count(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return strconv.Itoa(n) + " " + noun + "s"
+}
+
 // Stamp writes a time as HH:MM:SS, two-digit hours being what Apple
 // Podcasts expects in a chapter list.
 func Stamp(d time.Duration) string {

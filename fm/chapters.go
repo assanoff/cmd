@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/assanoff/cmd/fm/internal/feed"
 	"github.com/assanoff/cmd/fm/internal/ffmpeg"
 	"github.com/assanoff/cmd/fm/internal/pl"
 )
@@ -137,14 +138,15 @@ func chaptersFile(audio string, o *chaptersOpts) error {
 		return nil
 	}
 	if o.sw.dry {
-		o.sw.say("%s: would write %d chapters from %s", filepath.Base(audio),
-			len(chs), source)
+		o.sw.say("%s: would write %s from %s", filepath.Base(audio),
+			feed.Count(len(chs), "chapter"), source)
 		for _, c := range chs {
 			fmt.Fprintf(os.Stderr, "%10s  %s\n", pl.Stamp(c.Start), c.Title)
 		}
 		return nil
 	}
-	o.sw.say("%s: writing %d chapters from %s", filepath.Base(audio), len(chs), source)
+	o.sw.say("%s: writing %s from %s", filepath.Base(audio),
+		feed.Count(len(chs), "chapter"), source)
 	if err := ffmpeg.Write(audio, chs, ffmpeg.Options{Cover: o.cover, Title: o.title}); err != nil {
 		return err
 	}

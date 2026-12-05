@@ -107,7 +107,7 @@ func gen(s *library.Show, l feed.Links, sw *switches) error {
 	if sw.dry {
 		verb = "would be written"
 	}
-	sw.say("%s: %d episodes, %d files %s, %d up to date", s.Name, len(s.Episodes),
-		written, verb, same)
+	sw.say("%s: %s, %s %s, %d up to date", s.Name, feed.Count(len(s.Episodes), "episode"),
+		feed.Count(written, "file"), verb, same)
 	return nil
 }

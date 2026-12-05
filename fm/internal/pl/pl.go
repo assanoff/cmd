@@ -173,6 +173,9 @@ func Format(doc Doc) []byte {
 	desc := strings.TrimSpace(doc.Description)
 	if desc == "" {
 		desc = fmt.Sprintf("%d chapters", len(doc.Chapters))
+		if len(doc.Chapters) == 1 {
+			desc = "1 chapter"
+		}
 	}
 	b.WriteString(desc + "\n\n")
 	for i, c := range doc.Chapters {

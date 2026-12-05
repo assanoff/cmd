@@ -88,7 +88,7 @@ func initShow(s *library.Show, sw *switches) error {
 	if len(old) > 0 && !bytes.HasSuffix(old, []byte("\n")) {
 		old = append(old, '\n')
 	}
-	sw.say("%s: adding %d new episodes", list, len(missing))
+	sw.say("%s: adding %s", list, feed.Count(len(missing), "new episode"))
 	return put(list, append(old, hearLines(missing)...), sw)
 }
 
