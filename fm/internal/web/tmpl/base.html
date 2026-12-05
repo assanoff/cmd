@@ -15,7 +15,7 @@ try {
   if (c === "2" || c === "3" || c === "4") document.documentElement.dataset.cols = c;
 } catch (e) {}
 </script>
-<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/static/icon.svg?v={{.Version}}" type="image/svg+xml">
 <link rel="preload" href="/static/openmono-regular-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/fm.css?v={{.Version}}">
 {{with .Feed}}<link rel="alternate" type="application/rss+xml" title="{{.Name}}" href="{{.URL}}">{{end}}
