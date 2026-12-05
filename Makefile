@@ -29,7 +29,7 @@ GOTAGS := $(if $(TAGS),-tags $(TAGS),)
 # list is discovered rather than maintained by hand.
 MODULES := $(sort $(patsubst %/go.mod,%,$(wildcard */go.mod)))
 
-# MOD narrows every target to one command: `make test MOD=radio`. Left empty,
+# MOD narrows every target to one command: `make test MOD=fm`. Left empty,
 # the per-module targets run over all of them. The release targets require it —
 # versions are per command, so there is nothing sensible to release "for all".
 MODS := $(if $(MOD),$(MOD),$(MODULES))
@@ -45,9 +45,9 @@ help: ## Show this help
 		awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
 	@echo ""
 	@echo "  Most targets take MOD=<command> to work on one module:"
-	@echo "    make test MOD=radio"
+	@echo "    make test MOD=fm"
 	@echo "  The release targets require it:"
-	@echo "    make release MOD=radio VERSION=v0.1.0"
+	@echo "    make release MOD=fm VERSION=v0.1.0"
 
 .PHONY: list
 list: ## List the commands in this repository
@@ -123,7 +123,7 @@ clean: ## Remove built binaries and coverage data
 # ------------------------------------------------------- versions & releasing
 #
 # Thin wrappers over scripts/release.sh — run it directly for the same result:
-#   MOD=radio scripts/release.sh changes
+#   MOD=fm scripts/release.sh changes
 
 .PHONY: versions
 versions: ## Print the current released version of every command
@@ -142,7 +142,7 @@ release-suggest: ## Print the version the commits since the last tag call for
 	@$(RELEASE) suggest
 
 .PHONY: release
-release: ## Tag & push a release: make release MOD=radio VERSION=v0.1.0
+release: ## Tag & push a release: make release MOD=fm VERSION=v0.1.0
 	@$(RELEASE) release
 
 .PHONY: release-auto

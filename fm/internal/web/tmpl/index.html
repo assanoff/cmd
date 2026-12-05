@@ -1,0 +1,21 @@
+{{define "content"}}
+<section class="intro">
+  <h1>Library</h1>
+  <p class="muted">{{count (len .Shows) "show"}} · {{count .Episodes "episode"}} · {{hours .Duration}}</p>
+</section>
+{{if .Shows}}
+<ul class="grid">
+  {{range .Shows}}
+  <li class="card">
+    <a href="{{.Page}}">
+      {{if .Art}}<img class="art" src="{{.Art}}" alt="" loading="lazy">{{else}}<span class="art ph">{{.Initials}}</span>{{end}}
+      <strong>{{.Title}}</strong>
+      <span class="muted small">{{count .Count "episode"}} · {{hours .Duration}}</span>
+    </a>
+  </li>
+  {{end}}
+</ul>
+{{else}}
+<p class="empty">No shows here yet: a show is a directory of MP3 files.</p>
+{{end}}
+{{end}}

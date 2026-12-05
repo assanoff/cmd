@@ -1,0 +1,63 @@
+{{define "content"}}
+<article class="episode" data-view="{{.ID}}" data-ep="{{.ID}}" data-src="{{.Src}}" data-title="{{.Title}}"
+         data-show="{{.Show}}" data-art="{{.Art}}" data-page="{{.Page}}" data-chapters="{{.ChaptersURL}}"
+         data-duration="{{secs .Duration}}">
+  <header class="head">
+    {{if .Art}}<img class="art big" src="{{.Art}}" alt="">{{end}}
+    <div class="head-body">
+      <a class="muted" href="{{.ShowPage}}">{{.Show}}</a>
+      <h1>{{.Title}}</h1>
+      <p class="muted">{{date .Published}} · {{clock .Duration}}{{with .Chapters}} · {{count (len .) "chapter"}}{{end}}</p>
+      <div class="actions">
+        <button type="button" class="btn primary" data-play>
+          <svg class="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>
+          <svg class="i-pause" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
+          <span class="l-play">Play</span><span class="l-pause">Pause</span>
+        </button>
+        <a class="btn" href="{{.Src}}" download hx-boost="false">Download · {{size .Size}}</a>
+        <a class="btn" href="{{.FeedURL}}" hx-boost="false">RSS</a>
+        {{range .Transcripts}}<a class="btn" href="{{.URL}}" hx-boost="false" target="_blank">{{.Name}}</a>{{end}}
+      </div>
+    </div>
+  </header>
+
+  {{with .Description}}<section class="desc">{{paras .}}</section>{{end}}
+
+  {{with .Chapters}}
+  <section>
+    <h2>Chapters</h2>
+    <table class="chapters">
+      <thead><tr><th class="num">#</th><th>Start</th><th>Title</th><th class="num">Duration</th></tr></thead>
+      <tbody>
+        {{range $i, $c := .}}
+        <tr data-seek="{{secs $c.Start}}" title="Play from {{clock $c.Start}}">
+          <td class="num muted">{{inc $i}}</td>
+          <td class="at"><a href="?t={{secs $c.Start}}">{{clock $c.Start}}</a></td>
+          <td>{{$c.Title}}{{with $c.URL}} <a class="ext" href="{{.}}" hx-boost="false" target="_blank" rel="noopener" title="{{.}}">↗</a>{{end}}</td>
+          <td class="num muted">{{clock (sub $c.End $c.Start)}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </section>
+  {{end}}
+
+  {{if .Cues}}
+  <section class="transcript-wrap">
+    <div class="t-head">
+      <h2>Transcript</h2>
+      <label class="small muted"><input type="checkbox" id="follow" checked> follow along</label>
+    </div>
+    <div class="transcript" id="transcript">
+      {{range .Cues}}<p class="cue" data-seek="{{secs .Start}}" data-end="{{secs .End}}"><span class="at">{{clock .Start}}</span><span class="w">{{.Text}}</span></p>
+      {{end}}
+    </div>
+  </section>
+  {{else if .Text}}
+  <section class="transcript-wrap">
+    <h2>Transcript</h2>
+    <div class="transcript plain">{{paras .Text}}</div>
+  </section>
+  {{end}}
+</article>
+{{end}}

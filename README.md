@@ -8,8 +8,7 @@ command never drags in another's dependencies.
 | Command | What it does |
 | ------- | ------------ |
 | [ai](ai) | Transcribe, prompt, summarize, translate and search recordings with local models |
-| [radio](radio) | Publish a directory of audio as a podcast feed |
-| [chapters](chapters) | Write a timecoded tracklist into an audio file |
+| [fm](fm) | Make, publish and play podcasts from directories of audio |
 | [go-audit](go-audit) | Run the Go linters and checkers over a module, keep and browse the reports |
 | [dupes](dupes) | Find duplicate files and directories across disks; move the extra copies aside, never delete |
 | [reqlog](reqlog) | An HTTP endpoint that answers every request and prints what came in |
@@ -138,31 +137,42 @@ cd ai && go get github.com/ardanlabs/kronk@vX.Y.Z && go mod tidy
 `ai --version` prints the Kronk version the binary was built against, and
 `ai stack update` brings the native libraries to match it.
 
-## radio and chapters
+## fm
 
-These two are the odd ones out: no models, no Go dependencies at all — only
-ffmpeg on the path. Together they turn a folder of audio into something a
-phone can subscribe to.
+`fm` makes, publishes and plays podcasts from plain directories of audio. It
+has no Go dependencies and needs no model: serving takes nothing, writing
+chapters takes ffmpeg.
 
 ```sh
-cd ~/mixes/late-set-12
-chapters .           # tracklists into the files, as real chapters
-radio gen .          # writes feed.xml and the chapter sidecars
-radio serve .        # hands the directory out, prints what to subscribe to
+go install github.com/assanoff/cmd/fm@latest
+
+cd ~/Music/gta/radio
+fm serve .              # feeds for the phone, pages for the browser
+fm chapters ./mixes     # each file's .pl into the file, as real chapters
+fm gen .                # the feeds written to disk, to host without fm
 ```
 
-A podcast is a directory — audio, a `.pl` descriptor beside each file, a cover
-— and the feed is written into it. There is no database and nothing to
-register. Feed URLs default to this machine's address on the local network,
-because the device that subscribes is never this one.
+A show is a directory — MP3 files, a `.pl` descriptor beside each one with
+its title, description and chapters, a transcript, a cover — and the
+library is a directory of shows. There is no database and nothing to
+register. `fm serve` renders each feed when a client asks for it and keeps it
+until a file of its show changes; the length of an episode comes from its MP3
+headers, so a request costs a directory listing, and a client that has the
+current feed gets "not modified".
 
-The split is by where the chapters go. `chapters` writes them **into** the
-audio, so any player shows them; `radio` publishes them **around** it, in the
-feed and in a JSON sidecar. Same tracklist, two destinations, one file format
-between them.
+The pages list the shows, play an episode with a player that keeps going
+while you browse, jump between its chapters and follow its transcript along
+with the audio. The feed URLs are the ones `radio` served, and the episode
+GUIDs stay the same, so subscriptions made to it carry on without a single
+episode downloaded twice.
 
-`radio <command> -h` and `chapters -h` list the flags; each `doc.go` explains
-the rest.
+Every command that writes is idempotent: what is there and up to date is
+left alone, `-f` does it anyway and `-n` says what would be done. `fm -h` and
+`go doc github.com/assanoff/cmd/fm@latest` have the rest.
+
+It replaces `radio` and `chapters`, which wrote the same tracklist into a
+feed and into the audio with two parsers that read it differently; their
+last releases still install.
 
 ## go-audit
 
@@ -372,12 +382,12 @@ Then, in Claude Code, hand it the links and say what you want:
 ## Versioning
 
 Every command carries its own semver line, because they are released
-independently: a fix in `radio` should not spend a version of `ai`. This is a
+independently: a fix in `fm` should not spend a version of `ai`. This is a
 multi-module repository, so the tags carry the module directory as a prefix —
-the only form `go install github.com/assanoff/cmd/radio@v0.1.0` can resolve:
+the only form `go install github.com/assanoff/cmd/fm@v0.1.0` can resolve:
 
 ```sh
-git tag radio/v0.1.0
+git tag fm/v0.1.0
 ```
 
 The `Makefile` does the tagging, and checks the version before it does — the
@@ -388,10 +398,10 @@ Go stamps into a binary installed from a tag.
 
 ```sh
 make versions                       # what every command is at
-make changes MOD=radio              # commits touching radio since its last tag
-make release-suggest MOD=radio      # the step those commit messages call for
-make release-patch MOD=radio        # tag and push it
-make release MOD=radio VERSION=v0.2.0
+make changes MOD=fm              # commits touching fm since its last tag
+make release-suggest MOD=fm      # the step those commit messages call for
+make release-patch MOD=fm        # tag and push it
+make release MOD=fm VERSION=v0.2.0
 ```
 
 A release only goes out if the working tree is clean, the version is exactly one
@@ -410,6 +420,6 @@ without it. `make check` is the gate: `fmt-check`, `vet`, `lint`, `test`.
 
 ```sh
 make check              # all commands
-make test MOD=radio     # just this one
+make test MOD=fm     # just this one
 make help               # the rest
 ```

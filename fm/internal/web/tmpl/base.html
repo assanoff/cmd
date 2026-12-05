@@ -1,0 +1,49 @@
+{{define "base"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}}</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/fm.css?v={{.Version}}">
+{{with .Feed}}<link rel="alternate" type="application/rss+xml" title="{{.Name}}" href="{{.URL}}">{{end}}
+<script src="/static/htmx.min.js?v={{.Version}}" defer></script>
+<script src="/static/fm.js?v={{.Version}}" defer></script>
+</head>
+<body hx-boost="true" hx-target="#main" hx-select="#main" hx-swap="outerHTML show:window:top">
+<header class="top">
+  <nav class="crumbs">
+    <a class="brand" href="/">fm</a>
+    {{range .Crumbs}}<span class="sep">/</span><a href="{{.URL}}">{{.Name}}</a>{{end}}
+  </nav>
+</header>
+<main id="main">{{template "content" .Content}}</main>
+<div id="player" class="player is-paused" hidden>
+  <div class="p-track" id="p-track" role="slider" aria-label="Position" tabindex="-1">
+    <div class="p-fill" id="p-fill"></div>
+    <div class="p-ticks" id="p-ticks"></div>
+  </div>
+  <div class="p-row">
+    <img id="p-art" class="p-art" alt="" hidden>
+    <div class="p-meta">
+      <a id="p-title" class="p-title" href="/"></a>
+      <div id="p-sub" class="p-sub"></div>
+    </div>
+    <div class="p-controls">
+      <button id="p-prev" type="button" title="Previous chapter (Shift+←)" aria-label="Previous chapter">
+        <svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+      <button id="p-back" type="button" title="Back 15 s (←)" aria-label="Back 15 seconds" class="p-skip">−15</button>
+      <button id="p-play" type="button" class="p-play" title="Play / pause (Space)" aria-label="Play or pause">
+        <svg class="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>
+        <svg class="i-pause" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+      <button id="p-fwd" type="button" title="Forward 30 s (→)" aria-label="Forward 30 seconds" class="p-skip">+30</button>
+      <button id="p-next" type="button" title="Next chapter (Shift+→)" aria-label="Next chapter">
+        <svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+    </div>
+    <div class="p-time"><span id="p-cur">0:00</span><span class="muted"> / </span><span id="p-dur">0:00</span></div>
+    <button id="p-speed" type="button" class="p-speed" title="Playback speed">1×</button>
+  </div>
+  <audio id="audio" preload="metadata"></audio>
+</div>
+</body>
+</html>{{end}}

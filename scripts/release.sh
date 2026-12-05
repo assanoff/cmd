@@ -4,8 +4,8 @@
 # line of shell lives here, where it can be read without make's escaping.
 #
 # Reads MOD, VERSION, FORCE, ORIGIN and GO from the environment — the Makefile
-# passes them through, so `make release MOD=radio VERSION=v0.1.0` and
-# `MOD=radio VERSION=v0.1.0 scripts/release.sh release` behave the same.
+# passes them through, so `make release MOD=fm VERSION=v0.1.0` and
+# `MOD=fm VERSION=v0.1.0 scripts/release.sh release` behave the same.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -37,8 +37,8 @@ require_mod() {
 
 # latest prints the newest release tag of $1 as a bare vX.Y.Z, or nothing at
 # all when the command has never been released. Tags carry the module directory
-# as a prefix (radio/v0.1.0), because that is the only form
-# `go install github.com/assanoff/cmd/radio@v0.1.0` can resolve in a
+# as a prefix (fm/v0.1.0), because that is the only form
+# `go install github.com/assanoff/cmd/fm@v0.1.0` can resolve in a
 # multi-module repository. Prereleases and build suffixes are filtered out so
 # they never become the base of the next version.
 # `|| true` because a command with no matching tag is the unreleased case, not
@@ -212,7 +212,7 @@ cmd_release() {
 	check_version
 	check_changes
 	echo ">> verifying $MOD"
-	# -o /dev/null: in a module of one main package, as radio is, a plain
+	# -o /dev/null: in a module whose root is a main package, as fm is, a plain
 	# `go build ./...` writes the binary into the module, and the tree is no
 	# longer clean after the release.
 	(cd "$MOD" && $GO build -o /dev/null ./... && $GO test -short ./...)

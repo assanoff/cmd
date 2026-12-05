@@ -1,0 +1,34 @@
+{{define "content"}}
+<section class="head">
+  {{if .Art}}<img class="art big" src="{{.Art}}" alt="">{{else}}<span class="art big ph">{{.Initials}}</span>{{end}}
+  <div class="head-body">
+    <h1>{{.Title}}</h1>
+    <p class="muted">{{count .Count "episode"}} · {{hours .Duration}} · updated {{date .Updated}}</p>
+    {{with .Description}}<div class="desc">{{paras .}}</div>{{end}}
+    <div class="feed">
+      <label for="feed-url">RSS</label>
+      <input id="feed-url" readonly value="{{.FeedURL}}" onfocus="this.select()">
+      <button type="button" class="btn" data-copy="feed-url">Copy</button>
+    </div>
+  </div>
+</section>
+<ol class="episodes">
+  {{range .Episodes}}
+  <li class="ep" data-ep="{{.ID}}" data-src="{{.Src}}" data-title="{{.Title}}" data-show="{{.Show}}"
+      data-art="{{.Art}}" data-page="{{.Page}}" data-chapters="{{.ChaptersURL}}" data-duration="{{secs .Duration}}">
+    <button type="button" class="play" data-play aria-label="Play {{.Title}}">
+      <svg class="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>
+      <svg class="i-pause" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
+    </button>
+    {{if .Art}}<img class="art thumb" src="{{.Art}}" alt="" loading="lazy">{{end}}
+    <div class="ep-body">
+      <a class="ep-title" href="{{.Page}}">{{.Title}}</a>
+      <div class="muted small">
+        {{date .Published}} · {{clock .Duration}}{{if .Chapters}} · {{count .Chapters "chapter"}}{{end}}{{if .Transcript}} · transcript{{end}}
+      </div>
+      {{with .Summary}}<p class="small summary">{{.}}</p>{{end}}
+    </div>
+  </li>
+  {{end}}
+</ol>
+{{end}}
