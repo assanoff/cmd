@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/assanoff/cmd/fm/internal/library"
@@ -65,10 +66,7 @@ func serveCommand() *command {
 				return err
 			}
 
-			bind := *addr
-			if bind == "" {
-				bind = ":" + cfg.Port()
-			}
+			bind := listenAddr(*addr, cfg.Port())
 			// Take the port before printing anything: an address on standard
 			// output reads as success to whatever consumes it.
 			ln, err := net.Listen("tcp", bind)
@@ -97,4 +95,13 @@ func serveCommand() *command {
 			}
 		},
 	}
+}
+
+// listenAddr puts the -a address and the port together. An address that
+// carries its own port keeps it, as it always has.
+func listenAddr(addr, port string) string {
+	if _, _, err := net.SplitHostPort(addr); err == nil {
+		return addr
+	}
+	return net.JoinHostPort(strings.Trim(addr, "[]"), port)
 }

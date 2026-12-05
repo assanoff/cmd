@@ -1,7 +1,19 @@
 {{define "content"}}
 <section class="intro">
-  <h1>Library</h1>
-  <p class="muted">{{count (len .Shows) "show"}} · {{count .Episodes "episode"}} · {{hours .Duration}}</p>
+  <div>
+    <h1>Library</h1>
+    <p class="muted">{{count (len .Shows) "show"}} · {{count .Episodes "episode"}} · {{hours .Duration}}</p>
+  </div>
+  {{if .Shows}}
+  <div class="cols" role="group" aria-label="Shows per row">
+    <button type="button" data-cols-set="2" title="2 per row" aria-label="2 per row">
+      <svg viewBox="0 0 20 16"><rect x="5" y="2" width="3" height="12"/><rect x="12" y="2" width="3" height="12"/></svg></button>
+    <button type="button" data-cols-set="3" title="3 per row" aria-label="3 per row">
+      <svg viewBox="0 0 20 16"><rect x="3" y="2" width="2.5" height="12"/><rect x="8.75" y="2" width="2.5" height="12"/><rect x="14.5" y="2" width="2.5" height="12"/></svg></button>
+    <button type="button" data-cols-set="4" title="4 per row" aria-label="4 per row">
+      <svg viewBox="0 0 20 16"><rect x="1.5" y="2" width="2" height="12"/><rect x="6.5" y="2" width="2" height="12"/><rect x="11.5" y="2" width="2" height="12"/><rect x="16.5" y="2" width="2" height="12"/></svg></button>
+  </div>
+  {{end}}
 </section>
 {{if .Shows}}
 <ul class="grid">

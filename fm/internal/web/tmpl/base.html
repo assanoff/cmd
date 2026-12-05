@@ -4,24 +4,52 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}}</title>
+<script>
+// The theme and the shows per row picked by hand, set before anything is
+// drawn so a dark page never flashes light and the grid never jumps.
+// Without them the system's setting and the screen's width decide.
+try {
+  var t = localStorage.getItem("fm:theme");
+  if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  var c = localStorage.getItem("fm:cols");
+  if (c === "2" || c === "3" || c === "4") document.documentElement.dataset.cols = c;
+} catch (e) {}
+</script>
 <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="preload" href="/static/openmono-regular-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/fm.css?v={{.Version}}">
 {{with .Feed}}<link rel="alternate" type="application/rss+xml" title="{{.Name}}" href="{{.URL}}">{{end}}
 <script src="/static/htmx.min.js?v={{.Version}}" defer></script>
 <script src="/static/fm.js?v={{.Version}}" defer></script>
 </head>
-<body hx-boost="true" hx-target="#main" hx-select="#main" hx-swap="outerHTML show:window:top">
+<body hx-boost="true" hx-target="#main" hx-select="#main" hx-select-oob="#crumbs" hx-swap="outerHTML show:window:top">
+<!-- htmx keeps and restores only this on Back, never the player: a restored
+     copy of the player is a dead one, its audio gone and its button stuck. -->
+<div id="page" hx-history-elt>
 <header class="top">
-  <nav class="crumbs">
-    <a class="brand" href="/">fm</a>
-    {{range .Crumbs}}<span class="sep">/</span><a href="{{.URL}}">{{.Name}}</a>{{end}}
-  </nav>
+  <div class="top-row">
+    <nav class="crumbs" id="crumbs">
+      <a class="brand" href="/">fm</a>
+      {{range .Crumbs}}<span class="sep">/</span><a href="{{.URL}}">{{.Name}}</a>{{end}}
+    </nav>
+    <button id="theme" class="theme" type="button" title="Dark theme" aria-label="Dark theme">
+      <svg class="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+      <svg class="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    </button>
+  </div>
 </header>
 <main id="main">{{template "content" .Content}}</main>
+</div>
 <div id="player" class="player is-paused" hidden>
-  <div class="p-track" id="p-track" role="slider" aria-label="Position" tabindex="-1">
-    <div class="p-fill" id="p-fill"></div>
-    <div class="p-ticks" id="p-ticks"></div>
+  <div class="p-seek">
+    <span id="p-cur" class="p-time">0:00</span>
+    <div class="p-track" id="p-track" role="slider" tabindex="0" aria-label="Position"
+         aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">
+      <div class="p-rail"><div class="p-fill" id="p-fill"></div><div class="p-ticks" id="p-ticks"></div></div>
+      <div class="p-thumb" id="p-thumb"></div>
+      <div class="p-tip" id="p-tip" hidden></div>
+    </div>
+    <span id="p-dur" class="p-time">0:00</span>
   </div>
   <div class="p-row">
     <img id="p-art" class="p-art" alt="" hidden>
@@ -40,7 +68,12 @@
       <button id="p-next" type="button" title="Next chapter (Shift+→)" aria-label="Next chapter">
         <svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
     </div>
-    <div class="p-time"><span id="p-cur">0:00</span><span class="muted"> / </span><span id="p-dur">0:00</span></div>
+    <div class="p-vol">
+      <button id="p-mute" type="button" title="Mute (M)" aria-label="Mute">
+        <svg class="i-vol" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10"/></svg>
+        <svg class="i-mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+      <input id="p-volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume">
+    </div>
     <button id="p-speed" type="button" class="p-speed" title="Playback speed">1×</button>
   </div>
   <audio id="audio" preload="metadata"></audio>

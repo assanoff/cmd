@@ -145,10 +145,17 @@ func TestPages(t *testing.T) {
 	s, _ := server(t)
 	for _, c := range []struct{ path, want string }{
 		{"/", `href="/s/vc"`},
+		{"/", `data-cols-set="3"`},
 		{"/s/vc", `value="http://phone.lan:3224/radio/vc/feed.xml"`},
 		{"/s/vc", "1 episode ·"},
 		{"/s/vc/Wild%20Style", `<p class="cue" data-seek="0" data-end="2">`},
 		{"/s/vc/Wild%20Style", `<tr data-seek="5"`},
+		// htmx swaps #main; the crumbs above it come along out of band.
+		{"/s/vc", `hx-select-oob="#crumbs"`},
+		{"/s/vc", `<nav class="crumbs" id="crumbs">`},
+		// Back restores the page from htmx's snapshot; the player must not
+		// be in it, or a dead copy replaces the one playing.
+		{"/s/vc", `<div id="page" hx-history-elt>`},
 	} {
 		w := get(t, s, c.path)
 		if w.Code != 200 || !strings.Contains(w.Body.String(), c.want) {
@@ -157,6 +164,11 @@ func TestPages(t *testing.T) {
 	}
 	if w := get(t, s, "/s/vc/Nope"); w.Code != 404 {
 		t.Errorf("missing episode: %d", w.Code)
+	}
+	// The font the stylesheet names is there, and is said to be a font.
+	w := get(t, s, "/static/openmono-regular-latin.woff2")
+	if w.Code != 200 || w.Header().Get("Content-Type") != "font/woff2" {
+		t.Errorf("font: %d %s", w.Code, w.Header().Get("Content-Type"))
 	}
 }
 

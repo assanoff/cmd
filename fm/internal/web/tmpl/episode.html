@@ -15,7 +15,7 @@
           <span class="l-play">Play</span><span class="l-pause">Pause</span>
         </button>
         <a class="btn" href="{{.Src}}" download hx-boost="false">Download · {{size .Size}}</a>
-        <a class="btn" href="{{.FeedURL}}" hx-boost="false">RSS</a>
+        <a class="btn" href="{{.FeedURL}}" hx-boost="false" target="_blank" rel="noopener">RSS</a>
         {{range .Transcripts}}<a class="btn" href="{{.URL}}" hx-boost="false" target="_blank">{{.Name}}</a>{{end}}
       </div>
     </div>

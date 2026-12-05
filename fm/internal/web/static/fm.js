@@ -15,7 +15,8 @@
   const ui = {
     art: $("p-art"), title: $("p-title"), sub: $("p-sub"), play: $("p-play"),
     cur: $("p-cur"), dur: $("p-dur"), track: $("p-track"), fill: $("p-fill"),
-    ticks: $("p-ticks"), speed: $("p-speed"),
+    thumb: $("p-thumb"), tip: $("p-tip"), ticks: $("p-ticks"), speed: $("p-speed"),
+    mute: $("p-mute"), volume: $("p-volume"),
   };
   const SPEEDS = [1, 1.25, 1.5, 1.75, 2, 0.75];
 
@@ -31,6 +32,7 @@
   let view = null;     // the episode page on screen: rows and cues to light up
   let savedAt = 0;
   let pending = null;  // a seek asked for before the audio could take it
+  let drag = null;     // where the bar is being dragged to; it seeks on release
 
   const fmt = (t) => {
     t = Math.max(0, Math.floor(t || 0));
@@ -143,12 +145,19 @@
 
   function update(at) {
     if (!ep) return;
-    const t = at ?? pending ?? audio.currentTime, d = duration();
+    const t = at ?? drag ?? pending ?? audio.currentTime, d = duration();
     ui.cur.textContent = fmt(t);
     ui.dur.textContent = fmt(d);
-    ui.fill.style.width = d ? Math.min(100, (100 * t) / d) + "%" : "0";
+    const pct = d ? Math.min(100, (100 * t) / d) : 0;
+    ui.fill.style.clipPath = `inset(0 ${100 - pct}% 0 0)`;
+    ui.thumb.style.left = pct + "%";
+    ui.track.setAttribute("aria-valuemax", String(Math.floor(d)));
+    ui.track.setAttribute("aria-valuenow", String(Math.floor(t)));
+    ui.track.setAttribute("aria-valuetext", `${fmt(t)} of ${fmt(d)}`);
     const c = chapterAt(t);
     ui.sub.textContent = c >= 0 ? chapters[c].title : ep.show;
+    // A drag only shows where it would land; the audio is still elsewhere.
+    if (drag !== null) return;
     highlight(t);
     if (Date.now() - savedAt > 5000) {
       savedAt = Date.now();
@@ -171,7 +180,12 @@
   function scan() {
     const root = document.querySelector("#main [data-view]");
     view = null;
+    paintTheme();
+    paintCols();
     if (root) {
+      // A page restored on Back still marks what was current when it was
+      // left.
+      root.querySelectorAll(".current").forEach((el) => el.classList.remove("current"));
       const items = (sel) => [...root.querySelectorAll(sel)].map((el) => ({ el, start: Number(el.dataset.seek) }));
       view = {
         id: root.dataset.view,
@@ -281,16 +295,100 @@
     store.set("fm:speed", String(next));
   });
 
-  function scrub(e) {
+  // ── the seek bar ───────────────────────────────────────────────────────
+  //
+  // A click lands where it is; a drag follows the pointer and seeks once, on
+  // release. Over the bar, a tip says the time under the pointer and the
+  // chapter there.
+
+  function pointed(e) {
     const r = ui.track.getBoundingClientRect();
-    seek(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * duration());
+    const x = Math.min(r.width, Math.max(0, e.clientX - r.left));
+    return { x, width: r.width, t: (x / r.width) * duration() };
   }
+
+  function showTip(e) {
+    if (!ep || !duration()) return;
+    const p = pointed(e), c = chapterAt(p.t);
+    ui.tip.textContent = c >= 0 ? `${fmt(p.t)} · ${chapters[c].title}` : fmt(p.t);
+    ui.tip.hidden = false;
+    const half = ui.tip.offsetWidth / 2;
+    ui.tip.style.left = Math.min(p.width - half, Math.max(half, p.x)) + "px";
+  }
+
   ui.track.addEventListener("pointerdown", (e) => {
+    if (!ep || e.button !== 0) return;
+    e.preventDefault();
     ui.track.setPointerCapture(e.pointerId);
-    scrub(e);
-    ui.track.addEventListener("pointermove", scrub);
+    ui.track.classList.add("is-dragging");
+    drag = pointed(e).t;
+    showTip(e);
+    update();
   });
-  ui.track.addEventListener("pointerup", () => ui.track.removeEventListener("pointermove", scrub));
+  ui.track.addEventListener("pointermove", (e) => {
+    if (drag !== null) {
+      drag = pointed(e).t;
+      update();
+    }
+    if (drag !== null || e.pointerType === "mouse") showTip(e);
+  });
+  function release(e, land) {
+    if (drag === null) return;
+    const t = drag;
+    drag = null;
+    ui.track.classList.remove("is-dragging");
+    if (e.pointerType !== "mouse") ui.tip.hidden = true;
+    if (land) seek(t);
+    else update();
+  }
+  ui.track.addEventListener("pointerup", (e) => release(e, true));
+  ui.track.addEventListener("pointercancel", (e) => release(e, false));
+  ui.track.addEventListener("pointerleave", () => {
+    if (drag === null) ui.tip.hidden = true;
+  });
+  // Focused, the bar takes finer steps than the page-wide arrows do.
+  ui.track.addEventListener("keydown", (e) => {
+    if (!ep || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+    const steps = { ArrowLeft: -5, ArrowRight: 5, PageDown: -60, PageUp: 60 };
+    let t = null;
+    if (e.key in steps) t = audio.currentTime + steps[e.key];
+    else if (e.key === "Home") t = 0;
+    else if (e.key === "End") t = duration();
+    if (t === null) return;
+    e.preventDefault();
+    e.stopPropagation();
+    seek(t);
+  });
+
+  // ── volume ─────────────────────────────────────────────────────────────
+
+  function toggleMute() {
+    if (audio.muted || audio.volume === 0) {
+      audio.muted = false;
+      if (audio.volume === 0) audio.volume = 0.5;
+    } else {
+      audio.muted = true;
+    }
+  }
+
+  function paintVolume() {
+    const silent = audio.muted || audio.volume === 0;
+    bar.classList.toggle("is-muted", silent);
+    ui.volume.value = String(silent ? 0 : audio.volume);
+    ui.mute.title = silent ? "Unmute (M)" : "Mute (M)";
+    ui.mute.setAttribute("aria-label", silent ? "Unmute" : "Mute");
+  }
+
+  ui.mute.addEventListener("click", toggleMute);
+  ui.volume.addEventListener("input", () => {
+    audio.volume = Number(ui.volume.value);
+    audio.muted = false;
+  });
+  audio.addEventListener("volumechange", () => {
+    paintVolume();
+    store.set("fm:volume", String(audio.volume));
+    store.set("fm:muted", audio.muted ? "1" : "0");
+  });
 
   document.addEventListener("keydown", (e) => {
     if (!ep || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -299,6 +397,7 @@
       " ": () => (audio.paused ? audio.play().catch(() => {}) : audio.pause()),
       ArrowLeft: () => (e.shiftKey ? prevChapter() : skip(-15)),
       ArrowRight: () => (e.shiftKey ? nextChapter() : skip(30)),
+      m: toggleMute,
     };
     if (keys[e.key]) {
       e.preventDefault();
@@ -324,7 +423,19 @@
   audio.addEventListener("ended", () => { if (ep) store.set("fm:pos:" + ep.id, "0"); });
   // A file moved or deleted since it was last played: say so in the bar.
   audio.addEventListener("error", () => { ui.sub.textContent = "cannot play this file"; });
-  addEventListener("pagehide", savePosition);
+  // Leaving the page for another, the audio stops: say so before the browser
+  // freezes the page in its back-forward cache, so the button is right when
+  // Back brings it out again.
+  addEventListener("pagehide", () => {
+    savePosition();
+    audio.pause();
+  });
+  addEventListener("pageshow", (e) => {
+    if (e.persisted) {
+      paint();
+      update();
+    }
+  });
 
   function mediaSession(next) {
     if (!("mediaSession" in navigator)) return;
@@ -343,10 +454,87 @@
     }
   }
 
+  // ── theme ──────────────────────────────────────────────────────────────
+  //
+  // The button flips between light and dark. A choice that matches the
+  // system's is forgotten rather than kept, so the page follows the system
+  // again until the button is used the other way.
+
+  const root = document.documentElement;
+  const systemDark = matchMedia("(prefers-color-scheme: dark)");
+  const isDark = () => root.dataset.theme === "dark" || (!root.dataset.theme && systemDark.matches);
+
+  // The button lives in the part of the page htmx restores on Back, so it
+  // is found afresh each time rather than held.
+  function paintTheme() {
+    const btn = $("theme"), label = isDark() ? "Light theme" : "Dark theme";
+    if (!btn) return;
+    btn.classList.toggle("is-dark", isDark());
+    btn.title = label;
+    btn.setAttribute("aria-label", label);
+  }
+
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest("#theme")) return;
+    const next = isDark() ? "light" : "dark";
+    if ((next === "dark") === systemDark.matches) {
+      delete root.dataset.theme;
+      store.set("fm:theme", "");
+    } else {
+      root.dataset.theme = next;
+      store.set("fm:theme", next);
+    }
+    paintTheme();
+  });
+  systemDark.addEventListener("change", paintTheme);
+  paintTheme();
+
+  // ── shows per row ──────────────────────────────────────────────────────
+  //
+  // II, III or IIII above the library's grid. The choice is kept on <html>,
+  // where the stylesheet reads it, so it holds across pages and reloads;
+  // without one the stylesheet's default for the screen's width stands.
+
+  const narrow = matchMedia("(max-width: 640px)");
+
+  function paintCols() {
+    const cols = root.dataset.cols || (narrow.matches ? "2" : "4");
+    document.querySelectorAll("[data-cols-set]").forEach((btn) => {
+      btn.setAttribute("aria-pressed", String(btn.dataset.colsSet === cols));
+    });
+  }
+
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-cols-set]");
+    if (!btn) return;
+    root.dataset.cols = btn.dataset.colsSet;
+    store.set("fm:cols", btn.dataset.colsSet);
+    paintCols();
+  });
+  narrow.addEventListener("change", paintCols);
+
   // ── start ──────────────────────────────────────────────────────────────
 
   document.body.addEventListener("htmx:afterSettle", scan);
   document.body.addEventListener("htmx:historyRestore", scan);
+
+  // The page keeps its last lines clear of the player, whatever height the
+  // player wraps to.
+  if ("ResizeObserver" in window) {
+    new ResizeObserver(() => {
+      if (!bar.hidden) document.body.style.setProperty("--player-h", bar.offsetHeight + "px");
+    }).observe(bar);
+  }
+
+  // The volume set last time comes back. iOS keeps the volume to the
+  // hardware buttons and ignores the property, so there the slider goes.
+  const vol = store.get("fm:volume");
+  if (vol !== null && Number(vol) >= 0 && Number(vol) <= 1) audio.volume = Number(vol);
+  audio.muted = store.get("fm:muted") === "1";
+  const probe = new Audio();
+  probe.volume = 0.5;
+  ui.volume.hidden = probe.volume !== 0.5;
+  paintVolume();
 
   // The episode last played comes back, paused where it was left.
   try {

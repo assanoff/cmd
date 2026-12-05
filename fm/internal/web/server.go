@@ -339,6 +339,10 @@ func staticHandler(static fs.FS) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// The pages ask for these with the binary's version in the URL.
 		w.Header().Set("Cache-Control", "public, max-age=3600")
+		// Go's own table has no fonts, and the system's may not either.
+		if strings.HasSuffix(r.URL.Path, ".woff2") {
+			w.Header().Set("Content-Type", "font/woff2")
+		}
 		files.ServeHTTP(w, r)
 	})
 }

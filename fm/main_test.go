@@ -140,3 +140,18 @@ func TestChaptersIsIdempotent(t *testing.T) {
 		t.Error("-n changed the file")
 	}
 }
+
+func TestListenAddr(t *testing.T) {
+	for _, c := range []struct{ addr, want string }{
+		{"", ":3224"},
+		{"127.0.0.1", "127.0.0.1:3224"},
+		{"::1", "[::1]:3224"},
+		{"[::1]", "[::1]:3224"},
+		{"127.0.0.1:3299", "127.0.0.1:3299"},
+		{":8080", ":8080"},
+	} {
+		if got := listenAddr(c.addr, "3224"); got != c.want {
+			t.Errorf("listenAddr(%q) = %q, want %q", c.addr, got, c.want)
+		}
+	}
+}
