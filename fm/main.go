@@ -41,6 +41,8 @@ func init() {
 		serveCommand(),
 		genCommand(),
 		chaptersCommand(),
+		initCommand(),
+		hearCommand(),
 	}
 }
 

@@ -306,10 +306,12 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 }
 
 // servable is a file name the server hands out: one path segment, not
-// hidden. The show's directory holds nothing else worth hiding.
+// hidden, and not one of the files fm reads to know what to do with a show.
 func servable(name string) bool {
 	return name != "" && !strings.HasPrefix(name, ".") &&
-		!strings.ContainsAny(name, `/\:`) && filepath.Base(name) == name
+		!strings.ContainsAny(name, `/\:`) && filepath.Base(name) == name &&
+		!strings.EqualFold(name, library.ShowConfig) &&
+		!strings.EqualFold(name, library.HearList)
 }
 
 // contentType names what Go's tables get wrong or do not know: a client

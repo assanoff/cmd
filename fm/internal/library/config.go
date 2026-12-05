@@ -112,6 +112,11 @@ type Settings struct {
 	Explicit    string
 	Copyright   string
 	Order       string // "newest" (the default), "oldest" or "name"
+
+	// Speech is the language spoken, for a recogniser: the first part of
+	// LANGUAGE ("en" of "en-us") when it is set, and empty when it is only
+	// the default — guessing is better than being told wrong.
+	Speech string
 }
 
 // settings resolves a show's settings, from general to specific: the
@@ -129,6 +134,7 @@ func (c Config) settings(dir, name string) Settings {
 		return c.vals[key]
 	}
 	title := firstNonEmpty(get("TITLE"), name)
+	speech, _, _ := strings.Cut(strings.ToLower(get("LANGUAGE")), "-")
 	return Settings{
 		Title:       title,
 		Author:      firstNonEmpty(get("AUTHOR"), title),
@@ -140,6 +146,7 @@ func (c Config) settings(dir, name string) Settings {
 		Explicit:    firstNonEmpty(get("EXPLICIT"), defaultExplicit),
 		Copyright:   get("COPYRIGHT"),
 		Order:       strings.ToLower(get("ORDER")),
+		Speech:      strings.TrimSpace(speech),
 	}
 }
 

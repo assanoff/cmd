@@ -140,8 +140,8 @@ cd ai && go get github.com/ardanlabs/kronk@vX.Y.Z && go mod tidy
 ## fm
 
 `fm` makes, publishes and plays podcasts from plain directories of audio. It
-has no Go dependencies and needs no model: serving takes nothing, writing
-chapters takes ffmpeg.
+has no Go dependencies and loads no model: serving takes nothing, writing
+chapters takes ffmpeg, transcribing takes [ai](#ai).
 
 ```sh
 go install github.com/assanoff/cmd/fm@latest
@@ -149,6 +149,8 @@ go install github.com/assanoff/cmd/fm@latest
 cd ~/Music/gta/radio
 fm serve .              # feeds for the phone, pages for the browser
 fm chapters ./mixes     # each file's .pl into the file, as real chapters
+fm init .               # fm.conf and fm.hear templates in every show
+fm hear .               # the episodes fm.hear marks, into .srt via ai hear
 fm gen .                # the feeds written to disk, to host without fm
 ```
 

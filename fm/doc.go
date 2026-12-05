@@ -10,6 +10,8 @@ Usage:
 	fm serve    [-a addr] [-p port] [-prefix path] [-u url] [-q] [dir]
 	fm gen      [-u url] [-p port] [-prefix path] [-f] [-n] [-q] [dir]
 	fm chapters [-t title] [-i cover] [-l list] [-p out.pl] [-f] [-n] [-q] <audio|dir> [tracklist]
+	fm init     [-f] [-n] [-q] [dir]
+	fm hear     [-m model] [-f] [-n] [-q] [dir|audio...]
 
 There is no database and nothing to register. A podcast is a directory:
 
@@ -28,6 +30,7 @@ optional and found by its name:
 
 	gta3/                    the show
 	  fm.conf                its settings
+	  fm.hear                the episodes to transcribe
 	  cover.jpg              its art (or cover.png)
 	  Chatterbox_FM.mp3      an episode
 	  Chatterbox_FM.pl       its title, description and chapters
@@ -101,6 +104,33 @@ keeps its tags, its cover and its date: a feed dates an episode by its file,
 and new chapters do not make an episode new. -p writes the tracklist as a .pl
 too, which is how a description pasted from a video ends up in a feed.
 
+# Templates to fill in
+
+	fm init .
+
+init writes two files into each show for editing by hand, both entirely
+commented out, so they change nothing until a line is uncommented: fm.conf
+with every setting at the value in use, and fm.hear with every episode, its
+title and its length. An fm.conf that exists is left alone. An fm.hear that
+exists only grows, by the episodes it does not mention yet, so running init
+again after adding episodes keeps what was marked.
+
+# Transcripts
+
+	fm hear .                                        # what fm.hear marks
+	fm hear radio/talk/K_Chat.mp3                    # this one, marked or not
+
+hear transcribes episodes into <episode>.srt beside their audio, which serve
+then shows along with the player and announces in the feed. A directory
+gives the episodes its shows' fm.hear files mark, one per line, with * and
+other patterns allowed; a file named on the command line goes whatever the
+list says. An episode that has its .srt or .vtt is skipped.
+
+The work is done by "ai hear", started once per episode: fm never loads a
+model itself. The transcript takes its name only once it is complete, so an
+interrupted run leaves nothing that looks finished. A show whose fm.conf
+sets LANGUAGE tells the recogniser what is spoken; otherwise it guesses.
+
 # Doing things twice
 
 Every command that writes is idempotent: what is already there and up to
@@ -125,6 +155,7 @@ PORT (3224), PREFIX (/radio) and BASE_URL belong in ~/.config/fm/config.
 
 # Dependencies
 
-None to serve. ffmpeg and ffprobe for chapters.
+None to serve. ffmpeg and ffprobe for chapters, and ai
+(github.com/assanoff/cmd/ai) for hear.
 */
 package main
