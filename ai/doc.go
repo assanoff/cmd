@@ -117,6 +117,13 @@ a role is passed through as a canonical provider/modelID:
 A bare model id without its provider is rejected by Kronk; use the canonical
 form that "ai stack status" lists.
 
+A role can be bound again for one output language by appending its code to
+the key: with AI_MODEL_SMART_EN set, recap and tr writing English use that
+model, and AI_MODEL_SMART stays the smart model for every other language.
+Models differ by language more than by size — one that summarises English
+well may not write Russian at all. "ai stack status" lists such a binding as
+"smart:en", and "ai stack use smart:en X" sets it.
+
 	ai stack install        install the libraries and every model a role names
 	ai stack status         what is installed, what each role resolves to
 	ai stack doctor         check the whole thing end to end

@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -30,6 +31,26 @@ func Value(key string) string {
 	}
 	once.Do(load)
 	return vals[key]
+}
+
+// Keys lists every key that has a value, from the file or the environment,
+// sorted. It is how the language variants of a role are found: nothing
+// declares them, a line in the config is all it takes.
+func Keys() []string {
+	once.Do(load)
+	var keys []string
+	for k, v := range vals {
+		if v != "" {
+			keys = append(keys, k)
+		}
+	}
+	for _, kv := range os.Environ() {
+		if k, v, ok := strings.Cut(kv, "="); ok && k != "" && v != "" {
+			keys = append(keys, k)
+		}
+	}
+	slices.Sort(keys)
+	return slices.Compact(keys)
 }
 
 // Int reads a key that should hold a positive number. A value that is not one

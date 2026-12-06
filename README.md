@@ -189,6 +189,7 @@ ai stack install          # libraries plus every model a role names
 ai stack status           # what is installed, what each role resolves to
 ai stack doctor           # check the whole thing end to end
 ai stack use smart X      # point a role at a different model
+ai stack use smart:en Y   # a different one for output written in English
 ```
 
 ### Layout

@@ -48,6 +48,83 @@ func clearEnv(t *testing.T) {
 	for _, r := range Roles {
 		t.Setenv(r.Key, "")
 	}
+	// Language variants too: AI_MODEL_SMART_EN in the shell would otherwise
+	// show up in every test that lists bound roles.
+	for _, kv := range os.Environ() {
+		k, _, _ := strings.Cut(kv, "=")
+		if strings.HasPrefix(k, "AI_MODEL_") || strings.HasPrefix(k, "AI_ASR_MODEL") {
+			t.Setenv(k, "")
+		}
+	}
+}
+
+// A role bound for one language answers only for that language; the role's
+// own binding answers for the rest, and still beats a later link's binding
+// for the language.
+func TestResolveForLanguage(t *testing.T) {
+	withConfig(t, `AI_MODEL_FAST=owner/fast
+AI_MODEL_FAST_DE=owner/fast-de
+AI_MODEL_SMART=owner/smart
+AI_MODEL_SMART_EN=owner/smart-en
+`)
+	clearEnv(t)
+
+	cases := []struct {
+		name  string
+		v     string
+		deflt string
+		lang  string
+		want  string
+	}{
+		{"the variant for its language", "", RoleSmart, "en", "owner/smart-en"},
+		{"a code in another spelling", "", RoleSmart, "EN-us", "owner/smart-en"},
+		{"another language takes the role", "", RoleSmart, "ru", "owner/smart"},
+		{"no language takes the role", "", RoleSmart, "", "owner/smart"},
+		{"a name is not a code", "", RoleSmart, "English", "owner/smart"},
+		{"the role beats a later link's variant", "", RoleSmart, "de", "owner/smart"},
+		{"a variant along the chain", "", RoleFast, "de", "owner/fast-de"},
+		{"deep falls back to smart's variant", RoleDeep, RoleSmart, "en", "owner/smart-en"},
+		{"an explicit id passes through", "other/model", RoleSmart, "en", "other/model"},
+	}
+	for _, c := range cases {
+		if got := ResolveFor(c.v, c.deflt, c.lang); got != c.want {
+			t.Errorf("%s: ResolveFor(%q, %q, %q) = %q, want %q",
+				c.name, c.v, c.deflt, c.lang, got, c.want)
+		}
+	}
+}
+
+// A variant is a model the stack installs and gc keeps, so it is listed with
+// the bound roles; and a role whose key extends another's is not mistaken for
+// a variant of it.
+func TestBoundRolesListVariants(t *testing.T) {
+	withConfig(t, `AI_MODEL_SMART=owner/smart
+AI_MODEL_SMART_EN=owner/smart-en
+AI_ASR_MODEL=small
+AI_ASR_MODEL_FAST=tiny
+`)
+	clearEnv(t)
+
+	var names []string
+	for _, r := range BoundRoles() {
+		names = append(names, r.Name+"="+r.Model())
+	}
+	got := strings.Join(names, " ")
+	want := "fast=" + DefaultFast + " smart=owner/smart smart:en=owner/smart-en " +
+		"embed=" + DefaultEmbed + " asr=small asr-fast=tiny"
+	if got != want {
+		t.Errorf("BoundRoles:\n got %s\nwant %s", got, want)
+	}
+
+	r, ok := LookupRole("smart:en")
+	if !ok || r.Key != "AI_MODEL_SMART_EN" || r.Model() != "owner/smart-en" {
+		t.Errorf("LookupRole(smart:en) = %+v, %v", r, ok)
+	}
+	for _, name := range []string{"smart:english", "nope:en", "asr:fast"} {
+		if _, ok := LookupRole(name); ok {
+			t.Errorf("LookupRole(%q) found a role", name)
+		}
+	}
 }
 
 // The whole package exists because the five commands disagreed about this.

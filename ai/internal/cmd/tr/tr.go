@@ -135,7 +135,7 @@ func (c *Command) Execute([]string) error {
 		return err
 	}
 
-	model := config.Resolve(c.Model, config.RoleSmart)
+	model := config.ResolveFor(c.Model, config.RoleSmart, to)
 	if c.DryRun {
 		c.describe(jobs, model, to)
 		return nil

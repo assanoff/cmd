@@ -133,8 +133,8 @@ func (c *Command) Execute([]string) error {
 		return err
 	}
 
-	model := config.Resolve(c.Model, config.RoleSmart)
 	lang := cmp.Or(c.To, config.Value("AI_OUT_LANG"), defaultOutLang)
+	model := config.ResolveFor(c.Model, config.RoleSmart, lang)
 	if c.DryRun {
 		c.describe(jobs, model, styles, lang, limit)
 		return nil

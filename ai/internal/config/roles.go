@@ -5,6 +5,7 @@
 package config
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -103,9 +104,19 @@ var fallbacks = map[string][]string{
 //	ai ask -m unsloth/Qwen3-1.7B-UD-Q8_K_XL -p hello
 //
 // An empty v takes the role in deflt, which is how each subcommand states its
-// own preference: ask and tr want "fast", recap wants "smart", hear wants
+// own preference: ask wants "fast", recap and tr want "smart", hear wants
 // "asr".
 func Resolve(v, deflt string) string {
+	return ResolveFor(v, deflt, "")
+}
+
+// ResolveFor is Resolve for output written in lang: at every link of the chain
+// the role's binding for that language, if the config has one, comes before
+// the role's own. A role's own binding still beats a later link's binding for
+// the language — "smart" asked for in English is AI_MODEL_SMART_EN, then
+// AI_MODEL_SMART, and only then AI_MODEL_FAST_EN — because the language only
+// refines which smart model, it does not make the fast one good enough.
+func ResolveFor(v, deflt, lang string) string {
 	name := strings.TrimSpace(v)
 	if name == "" {
 		name = deflt
@@ -119,10 +130,15 @@ func Resolve(v, deflt string) string {
 	// What the config binds beats any built-in default, even a default
 	// belonging to an earlier link in the chain.
 	for _, step := range chain {
-		if r, ok := LookupRole(step); ok {
-			if m := Value(r.Key); m != "" {
-				return m
-			}
+		r, ok := LookupRole(step)
+		if !ok {
+			continue
+		}
+		if m := Value(r.ForLang(lang).Key); m != "" {
+			return m
+		}
+		if m := Value(r.Key); m != "" {
+			return m
 		}
 	}
 	for _, step := range chain {
@@ -133,12 +149,83 @@ func Resolve(v, deflt string) string {
 	return ""
 }
 
+// LookupRole finds a role by name, a language variant included: "smart:en" is
+// the smart role bound again for English.
 func LookupRole(name string) (Role, bool) {
-	i := slices.IndexFunc(Roles, func(r Role) bool { return r.Name == name })
+	base, lang, variant := strings.Cut(name, ":")
+	i := slices.IndexFunc(Roles, func(r Role) bool { return r.Name == base })
 	if i < 0 {
 		return Role{}, false
 	}
-	return Roles[i], true
+	if !variant {
+		return Roles[i], true
+	}
+	if langCode(lang) == "" {
+		return Role{}, false
+	}
+	return Roles[i].ForLang(lang), true
+}
+
+// A role can be bound again for one output language: its key with the
+// language code appended. AI_MODEL_SMART_EN names the smart model for
+// summaries and translations written in English, and AI_MODEL_SMART stays the
+// one for every other language.
+//
+// Models differ by language more than by size. Qwen3.5-4B summarises English
+// faster and more accurately than Qwen3-4B-Instruct-2507, but asked for
+// Russian it answers in English, and told twice it makes up Russian words;
+// Qwen3-4B-2507 writes Russian well. One binding per role could only pick one
+// of the two for both.
+
+// langSuffix is what may follow a role's key in a variant's key. Two or three
+// letters only: AI_ASR_MODEL_FAST is a role of its own, not AI_ASR_MODEL in a
+// language called "fast".
+var langSuffix = regexp.MustCompile(`^[A-Z]{2,3}$`)
+
+// langCode turns a language as the flags spell it — "en", "EN", "en-US",
+// "pt_BR" — into a variant's key suffix, or "" when it is not a code.
+func langCode(lang string) string {
+	code, _, _ := strings.Cut(strings.TrimSpace(lang), "-")
+	code, _, _ = strings.Cut(code, "_")
+	code = strings.ToUpper(code)
+	if !langSuffix.MatchString(code) {
+		return ""
+	}
+	return code
+}
+
+// ForLang is r bound again for lang: "smart:en", read from AI_MODEL_SMART_EN.
+// A variant has no default of its own, since an unbound one falls back to r.
+// A lang that is not a code gives r itself.
+func (r Role) ForLang(lang string) Role {
+	code := langCode(lang)
+	if code == "" {
+		return r
+	}
+	return Role{
+		Name:    r.Name + ":" + strings.ToLower(code),
+		Key:     r.Key + "_" + code,
+		Backend: r.Backend,
+	}
+}
+
+// Variants lists the language variants of r that the config or the
+// environment binds, sorted by language.
+func (r Role) Variants() []Role {
+	var out []Role
+	for _, key := range Keys() {
+		code, ok := strings.CutPrefix(key, r.Key+"_")
+		if !ok || !langSuffix.MatchString(code) {
+			continue
+		}
+		if v := r.ForLang(code); v.Model() != "" {
+			out = append(out, v)
+		}
+	}
+	slices.SortFunc(out, func(a, b Role) int {
+		return strings.Compare(a.Name, b.Name)
+	})
+	return out
 }
 
 // RoleNames lists the roles for an error message.
@@ -160,13 +247,16 @@ func (r Role) Model() string {
 	return r.Default
 }
 
-// BoundRoles returns the roles that actually resolve to a model.
+// BoundRoles returns the roles that actually resolve to a model, each followed
+// by its bound language variants: those are models the stack has to install
+// and gc has to keep, just as much as the roles'.
 func BoundRoles() []Role {
 	var out []Role
 	for _, r := range Roles {
 		if r.Model() != "" {
 			out = append(out, r)
 		}
+		out = append(out, r.Variants()...)
 	}
 	return out
 }

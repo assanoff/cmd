@@ -7,6 +7,7 @@ package stack
 import (
 	"context"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -127,18 +128,27 @@ func printRoles() error {
 	defer func() { _ = w.Flush() }()
 
 	for _, r := range config.Roles {
-		name := r.Model()
-		if name == "" {
-			_, _ = fmt.Fprintf(w, "  %s\t%s\t(unbound)\n", r.Name, r.Backend)
-			continue
+		printRole(w, inst, r)
+		for _, v := range r.Variants() {
+			printRole(w, inst, v)
 		}
-		state := "MISSING"
-		if inst.has(r) {
-			state = "installed"
-		}
-		_, _ = fmt.Fprintf(w, "  %s\t%s\t%s\t%s\n", r.Name, r.Backend, name, state)
 	}
 	return nil
+}
+
+// printRole writes one line of the role table; a language variant of a role
+// comes out as one more line under it, named "smart:en".
+func printRole(w io.Writer, inst installed, r config.Role) {
+	name := r.Model()
+	if name == "" {
+		_, _ = fmt.Fprintf(w, "  %s\t%s\t(unbound)\n", r.Name, r.Backend)
+		return
+	}
+	state := "MISSING"
+	if inst.has(r) {
+		state = "installed"
+	}
+	_, _ = fmt.Fprintf(w, "  %s\t%s\t%s\t%s\n", r.Name, r.Backend, name, state)
 }
 
 // printDisk reports what the stack occupies. Free space is deliberately not
