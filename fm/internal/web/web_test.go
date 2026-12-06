@@ -6,6 +6,8 @@ package web
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -15,6 +17,7 @@ import (
 	"time"
 
 	"github.com/assanoff/cmd/fm/internal/library"
+	"github.com/assanoff/cmd/fm/internal/search"
 )
 
 func mp3() []byte {
@@ -23,7 +26,7 @@ func mp3() []byte {
 	return bytes.Repeat(f, 384)
 }
 
-func server(t *testing.T) (*Server, string) {
+func server(t *testing.T, set ...func(*Options)) (*Server, string) {
 	t.Helper()
 	root := t.TempDir()
 	files := map[string]string{
@@ -52,11 +55,27 @@ func server(t *testing.T) (*Server, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := New(lib, Options{Prefix: "/radio", BaseURL: "http://10.0.0.5:3224"})
+	opt := Options{Prefix: "/radio", BaseURL: "http://10.0.0.5:3224"}
+	for _, f := range set {
+		f(&opt)
+	}
+	s, err := New(lib, opt)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return s, root
+}
+
+// finder answers every search with its hits, or fails with its error.
+type finder struct {
+	hits  []search.Hit
+	err   error
+	asked string
+}
+
+func (f *finder) Find(_ context.Context, q string) ([]search.Hit, error) {
+	f.asked = q
+	return f.hits, f.err
 }
 
 func get(t *testing.T, s *Server, path string, hdr ...string) *httptest.ResponseRecorder {
@@ -169,6 +188,60 @@ func TestPages(t *testing.T) {
 	w := get(t, s, "/static/openmono-regular-latin.woff2")
 	if w.Code != 200 || w.Header().Get("Content-Type") != "font/woff2" {
 		t.Errorf("font: %d %s", w.Code, w.Header().Get("Content-Type"))
+	}
+}
+
+// A search lists each place with what plays it from its moment, and leaves
+// out a place in an episode the library does not hold.
+func TestSearch(t *testing.T) {
+	f := &finder{hits: []search.Hit{
+		{Show: "vc", Episode: "Wild Style", At: 5 * time.Second, Quote: "rap music for life"},
+		{Show: "vc", Episode: "Gone", At: time.Second, Quote: "deleted since"},
+		{Show: "nope", Episode: "Wild Style", Quote: "no such show"},
+	}}
+	s, _ := server(t, func(o *Options) { o.Search = f })
+
+	w := get(t, s, "/search?q=+rap+")
+	body := w.Body.String()
+	if w.Code != 200 {
+		t.Fatalf("search: %d", w.Code)
+	}
+	if f.asked != "rap" {
+		t.Errorf("asked %q, want the query trimmed", f.asked)
+	}
+	for _, want := range []string{
+		`data-ep="vc/Wild Style"`,
+		`<p class="quote" data-seek="5" title="Play from 0:05">rap music for life</p>`,
+		`href="/s/vc/Wild%20Style?t=5"`,
+		`<input type="search" name="q" value="rap"`,
+		`<title>rap — search</title>`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("search page lacks %s", want)
+		}
+	}
+	for _, gone := range []string{"deleted since", "no such show"} {
+		if strings.Contains(body, gone) {
+			t.Errorf("search page lists %q, from an episode the library lacks", gone)
+		}
+	}
+
+	// A failure is said on the page, which htmx swaps in only on a 200.
+	f.err = errors.New("seek: index is broken")
+	if w := get(t, s, "/search?q=rap"); w.Code != 200 ||
+		!strings.Contains(w.Body.String(), "The search failed: seek: index is broken") {
+		t.Errorf("failed search: %d, lacks the reason", w.Code)
+	}
+}
+
+// Without seek the pages have no search box, and there is no search page.
+func TestNoSearch(t *testing.T) {
+	s, _ := server(t)
+	if strings.Contains(get(t, s, "/").Body.String(), `role="search"`) {
+		t.Error("a search box with nothing to search")
+	}
+	if w := get(t, s, "/search?q=rap"); w.Code != 404 {
+		t.Errorf("search without seek: %d, want 404", w.Code)
 	}
 }
 

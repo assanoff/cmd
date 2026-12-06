@@ -180,6 +180,13 @@ h2 { font-size: 1.15rem; margin: 2rem 0 .75rem; }
 .top-row { max-width: 980px; margin: 0 auto; padding: .45rem 16px; display: flex; align-items: center; gap: 1rem; }
 .crumbs { flex: 1; min-width: 0; display: flex; gap: .5rem; align-items: baseline; white-space: nowrap; overflow: hidden; }
 
+.search { flex: 0 1 17rem; min-width: 7rem; }
+.search input {
+  width: 100%; font: inherit; font-size: .875rem; padding: .4rem .6rem;
+  border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--text);
+}
+.search input:focus { outline: none; border-color: var(--ink); }
+
 .theme {
   flex: none; width: 34px; height: 34px; display: grid; place-items: center; cursor: pointer;
   border: 1px solid var(--line); border-radius: var(--radius-sm); background: none; color: var(--text);
@@ -285,6 +292,10 @@ main { max-width: 980px; margin: 0 auto; padding: 1.25rem 16px; }
 }
 .play:hover, .is-playing .play { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 .play svg { width: 18px; height: 18px; fill: currentColor; }
+
+/* a search hit plays from its moment, so its button never turns to pause */
+.hit .quote { margin: .35rem 0 0; line-height: 1.5; cursor: pointer; }
+.hit .quote:hover { color: var(--ink); }
 
 /* ── chapters ────────────────────────────────────────────────────────── */
 

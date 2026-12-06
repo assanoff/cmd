@@ -1,0 +1,28 @@
+{{define "content"}}
+<section class="search-page">
+  {{if .Err}}
+  <p class="empty">The search failed: {{.Err}}</p>
+  {{else if .Hits}}
+  <ol class="episodes hits">
+    {{range .Hits}}
+    <li class="ep hit" data-ep="{{.ID}}" data-src="{{.Src}}" data-title="{{.Title}}" data-show="{{.Show}}"
+        data-art="{{.Art}}" data-page="{{.Page}}" data-chapters="{{.ChaptersURL}}" data-duration="{{secs .Duration}}">
+      <button type="button" class="play" data-seek="{{secs .At}}" aria-label="Play {{.Title}} from {{clock .At}}">
+        <svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>
+      </button>
+      {{if .Art}}<img class="art thumb" src="{{.Art}}" alt="" loading="lazy">{{end}}
+      <div class="ep-body">
+        <a class="ep-title" href="{{.Page}}?t={{secs .At}}">{{.Title}}</a>
+        <div class="muted small">{{.Show}} · {{clock .At}}</div>
+        <p class="quote" data-seek="{{secs .At}}" title="Play from {{clock .At}}">{{.Quote}}</p>
+      </div>
+    </li>
+    {{end}}
+  </ol>
+  {{else if .Query}}
+  <p class="empty">Nothing was found for “{{.Query}}”.</p>
+  {{else}}
+  <p class="empty">Type what was said, in words or in your own: a name, a topic, a line.</p>
+  {{end}}
+</section>
+{{end}}

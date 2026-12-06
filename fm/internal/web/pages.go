@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime/debug"
@@ -45,7 +46,7 @@ var funcs = template.FuncMap{
 
 func loadPages() (map[string]*pageTemplate, error) {
 	pages := map[string]*pageTemplate{}
-	for _, name := range []string{"index", "show", "episode", "notfound"} {
+	for _, name := range []string{"index", "show", "episode", "search", "notfound"} {
 		t, err := template.New("").Funcs(funcs).ParseFS(tmplFS,
 			"tmpl/base.html", "tmpl/"+name+".html")
 		if err != nil {
@@ -72,6 +73,8 @@ type layout struct {
 	Version string
 	Crumbs  []crumb
 	Feed    *crumb // the page's feed, for discovery by readers
+	Search  bool   // whether the header has a search box
+	Query   string // what the search box holds
 	Content any
 }
 
@@ -81,6 +84,7 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request, name string,
 	status int, l layout,
 ) {
 	l.Version = version
+	l.Search = s.opt.Search != nil
 	var buf bytes.Buffer
 	if err := s.pages[name].ExecuteTemplate(&buf, "base", l); err != nil {
 		s.fail(w, r, err)
@@ -258,6 +262,65 @@ func (s *Server) episode(w http.ResponseWriter, r *http.Request) {
 			{e.Title, l.EpisodePageURL(sh, e)},
 		},
 		Feed:    &crumb{sh.Settings.Title, l.FeedURL(sh)},
+		Content: data,
+	})
+}
+
+// searchHit is a place a query was found, with what the player needs to
+// play its episode from there.
+type searchHit struct {
+	playable
+	At    time.Duration
+	Quote string
+}
+
+// search lists the places a query was said. A place in an episode the
+// library no longer holds is left out. A search that fails says so on the
+// page, with a 200: htmx swaps nothing in on an error status, and the box
+// would seem to do nothing.
+func (s *Server) search(w http.ResponseWriter, r *http.Request) {
+	if s.opt.Search == nil {
+		s.notFound(w, r)
+		return
+	}
+	var data struct {
+		Query, Err string
+		Hits       []searchHit
+	}
+	data.Query = strings.TrimSpace(r.URL.Query().Get("q"))
+	if data.Query != "" {
+		hits, err := s.opt.Search.Find(r.Context(), data.Query)
+		if err != nil {
+			data.Err = err.Error()
+			if s.opt.Log != nil {
+				s.opt.Log("search %q: %v", data.Query, err)
+			}
+		}
+		for _, h := range hits {
+			sh, err := s.lib.Show(h.Show)
+			if err != nil {
+				continue
+			}
+			e, err := sh.Episode(h.Episode)
+			if err != nil {
+				continue
+			}
+			data.Hits = append(data.Hits, searchHit{
+				playable: s.playable(sh, e),
+				At:       h.At,
+				Quote:    h.Quote,
+			})
+		}
+	}
+	title, here := "Search", "/search"
+	if data.Query != "" {
+		title = data.Query + " — search"
+		here += "?q=" + url.QueryEscape(data.Query)
+	}
+	s.page(w, r, "search", http.StatusOK, layout{
+		Title:   title,
+		Crumbs:  []crumb{{"search", here}},
+		Query:   data.Query,
 		Content: data,
 	})
 }

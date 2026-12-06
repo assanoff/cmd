@@ -13,6 +13,7 @@ package web
 import (
 	"bytes"
 	"cmp"
+	"context"
 	"crypto/sha256"
 	"embed"
 	"encoding/hex"
@@ -29,6 +30,7 @@ import (
 
 	"github.com/assanoff/cmd/fm/internal/feed"
 	"github.com/assanoff/cmd/fm/internal/library"
+	"github.com/assanoff/cmd/fm/internal/search"
 )
 
 //go:embed static
@@ -44,6 +46,14 @@ type Options struct {
 	BaseURL string
 	// Log reports each request; nil keeps quiet.
 	Log func(format string, args ...any)
+	// Search finds where something was said; nil leaves the pages without a
+	// search box.
+	Search Searcher
+}
+
+// Searcher finds the places a query was said in the library, best first.
+type Searcher interface {
+	Find(ctx context.Context, q string) ([]search.Hit, error)
 }
 
 // Server is the HTTP side of a library.
@@ -90,6 +100,7 @@ func New(lib *library.Library, opt Options) (*Server, error) {
 	s.mux.HandleFunc("GET /{$}", s.index)
 	s.mux.HandleFunc("GET /s/{show}", s.show)
 	s.mux.HandleFunc("GET /s/{show}/{episode}", s.episode)
+	s.mux.HandleFunc("GET /search", s.search)
 	s.mux.Handle("GET /static/{file}",
 		http.StripPrefix("/static/", staticHandler(static)))
 	s.mux.HandleFunc("GET "+p+"/{show}/feed.xml", s.feed)

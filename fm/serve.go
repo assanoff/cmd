@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/assanoff/cmd/fm/internal/library"
+	"github.com/assanoff/cmd/fm/internal/search"
 	"github.com/assanoff/cmd/fm/internal/web"
 )
 
@@ -56,6 +57,14 @@ func serveCommand() *command {
 				opt.Log = func(format string, args ...any) {
 					fmt.Fprintf(os.Stderr, "fm: "+format+"\n", args...)
 				}
+			}
+			// Search is seek's; without it, or without its index, the pages
+			// simply have no search box, and the reason is said once here.
+			if finder, err := search.Open(lib.Root()); err != nil {
+				fmt.Fprintf(os.Stderr, "fm: search is off: %v\n", err)
+			} else {
+				defer finder.Close()
+				opt.Search = finder
 			}
 			srv, err := web.New(lib, opt)
 			if err != nil {

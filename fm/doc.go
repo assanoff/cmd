@@ -82,6 +82,20 @@ address changes should pin BASE_URL once.
 serve listens on every interface, because the device that subscribes is
 never this one. It serves nothing but the shows' files, and nothing hidden.
 
+# Searching
+
+	seek index -r            # once, at the library's root
+	fm serve .
+
+The pages find where something was said when seek
+(github.com/assanoff/cmd/seek) is installed and an index covers the library,
+at its root or above it: a search box in the header, and /search?q=... lists
+the places, each playing its episode from its moment. fm keeps one seek
+running for the searches, started by the first, which waits for seek to load
+its model, and stopped after ten minutes without one. Without seek or an
+index serve says why once and the pages have no search box. Indexing is
+seek's: run seek index again after new transcripts.
+
 # Writing feeds to disk
 
 	fm gen .
@@ -155,7 +169,7 @@ PORT (3224), PREFIX (/radio) and BASE_URL belong in ~/.config/fm/config.
 
 # Dependencies
 
-None to serve. ffmpeg and ffprobe for chapters, and ai
-(github.com/assanoff/cmd/ai) for hear.
+None to serve. seek for the search box, ffmpeg and ffprobe for chapters, and
+ai (github.com/assanoff/cmd/ai) for hear.
 */
 package main

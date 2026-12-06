@@ -48,8 +48,8 @@ tools   ai     models               hear · tr · recap · ask · embed · img �
         media  ffmpeg and yt-dlp    fetch · audio · cover · mix · trim · chapters
 ```
 
-`media`, `am` and `ai img` are planned. `ai seek` stays until `fm serve`
-searches through `seek`.
+`media`, `am` and `ai img` are planned. `fm serve` searches through `seek`
+now, so `ai seek`, which `seek` grew out of, goes next.
 
 **Tools** do one thing and do not know who called them. Subcommands share a
 tool when they share state: the models, the index, the ffmpeg and yt-dlp
@@ -295,9 +295,12 @@ current feed gets "not modified".
 
 The pages list the shows, play an episode with a player that keeps going
 while you browse, jump between its chapters and follow its transcript along
-with the audio. The feed URLs are the ones `radio` served, and the episode
-GUIDs stay the same, so subscriptions made to it carry on without a single
-episode downloaded twice.
+with the audio. With `seek` installed and an index over the library
+(`seek index -r` at its root), they also find where something was said:
+the search box lists the places, and a click plays the episode from that
+moment. The feed URLs are the ones `radio` served, and the episode GUIDs stay
+the same, so subscriptions made to it carry on without a single episode
+downloaded twice.
 
 Every command that writes is idempotent: what is there and up to date is
 left alone, `-f` does it anyway and `-n` says what would be done. `fm -h` and
