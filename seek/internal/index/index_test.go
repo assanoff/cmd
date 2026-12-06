@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 )
@@ -221,7 +222,7 @@ func TestSearchDropsFarHits(t *testing.T) {
 	ctx := context.Background()
 	x := open(t)
 	put(t, x, "answer.mp3", "m", []string{"в Домбай"}, [][]float32{{1, 0}})
-	put(t, x, "close.mp3", "m", []string{"в горы"}, [][]float32{{0.9, 0.436}})
+	put(t, x, "close.mp3", "m", []string{"в горы"}, [][]float32{{0.95, 0.312}})
 	put(t, x, "far.mp3", "m", []string{"про базы данных"}, [][]float32{{0.6, 0.8}})
 
 	hits, err := x.Search(ctx, []float32{1, 0}, "", 10)
@@ -240,9 +241,37 @@ func TestSearchDropsFarHits(t *testing.T) {
 	}
 }
 
+// When the words and the vector agree on a passage, a passage only the vector
+// found is not shown, however near it is: on a real archive that nearest one
+// is as often a line of a song as anything said about the query.
+func TestSearchTrustsAgreement(t *testing.T) {
+	ctx := context.Background()
+	x := open(t)
+	put(t, x, "song.mp3", "m", []string{"в горы"}, [][]float32{{1, 0}})
+	put(t, x, "answer.mp3", "m", []string{"про Домбай"}, [][]float32{{0.6, 0.8}})
+	put(t, x, "again.mp3", "m", []string{"снова Домбай"}, [][]float32{{0.8, 0.6}})
+
+	hits, err := x.Search(ctx, []float32{1, 0}, "Домбай", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, h := range hits {
+		got = append(got, h.Path)
+	}
+	if len(got) != 2 || !slices.Contains(got, "answer.mp3") || !slices.Contains(got, "again.mp3") {
+		t.Fatalf("got %v, want the two that say Домбай, not the nearest", got)
+	}
+	for _, h := range hits {
+		if h.Similarity < 0.5 {
+			t.Errorf("%s: similarity %v, want it pinpointed", h.Path, h.Similarity)
+		}
+	}
+}
+
 func TestRelevantKeepsUncompared(t *testing.T) {
 	hits := []Hit{{Path: "a"}, {Path: "b"}, {Path: "c"}}
-	if got := relevant(hits, 2); len(got) != 2 {
+	if got := relevant(hits, 2, closeEnough, similar); len(got) != 2 {
 		t.Errorf("hits with no similarity: got %d, want the limit of them", len(got))
 	}
 }

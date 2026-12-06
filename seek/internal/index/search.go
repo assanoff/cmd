@@ -52,8 +52,11 @@ const rrfK = 60
 func (x *Index) Search(ctx context.Context, vec []float32, query string, limit int) ([]Hit, error) {
 	n := max(candidates, 4*limit)
 	score := map[int64]float64{}
+	var agreed bool // some passage was found by both halves
 	add := func(ids []int64) {
 		for rank, id := range ids {
+			_, seen := score[id]
+			agreed = agreed || seen
 			score[id] += 1 / float64(rrfK+rank+1)
 		}
 	}
@@ -87,58 +90,98 @@ func (x *Index) Search(ctx context.Context, vec []float32, query string, limit i
 			cmp.Compare(a.Start, b.Start),
 		)
 	})
-	// Every candidate is pinpointed before any is dropped: how near the query
-	// a hit is, which decides whether it is shown, is known only then.
 	hits = distinct(hits, len(hits))
+
+	// When the halves agree on a passage, the fused score decides what is
+	// shown, and only what is shown is pinpointed: a hit costs a query of
+	// its own there, about 10 ms on a real archive, and pinpointing all the
+	// candidates took 0.3–0.9 s a search, against 0.02 s for the rest of it.
+	if agreed {
+		hits = relevant(hits, limit, closeFused, fused)
+		if err := x.pinpoint(ctx, vec, hits); err != nil {
+			return nil, err
+		}
+		return hits, nil
+	}
+	// Otherwise how near the query a hit is decides, and that is known only
+	// once every candidate is pinpointed.
 	if err := x.pinpoint(ctx, vec, hits); err != nil {
 		return nil, err
 	}
-	return relevant(hits, limit), nil
+	return relevant(hits, limit, closeEnough, similar), nil
 }
 
-// closeEnough is how near the best hit's similarity another hit has to come
-// to be shown at all, as a fraction of it.
+// closeFused and closeEnough are how near the best hit another hit has to
+// come to be shown at all, as a fraction of it: closeFused of its fused score
+// when some passage was found both by meaning and by words, closeEnough of
+// its similarity when none was.
 //
 // The nearest passages are always some distance away, so without a cut a
 // search for a place mentioned once lists that place first and then, below
 // it, every other file there is. The cut is relative because no absolute one
 // works: a one-word query is far from everything, so "Домбай" scores 0.29
 // against the only passage that mentions it, while a query about nothing in
-// the index scores 0.28 against its nearest miss. Measured on that index, the
-// misses below a real answer came to 0.5–0.84 of its similarity, with one
-// exception at 0.87; the answers themselves were alone at the top.
+// the index scores 0.28 against its nearest miss.
 //
-// That index was three synthesized files a minute or two long, so 0.85 is a
-// guess for a real archive rather than a measurement of one. Where it is
-// known to fail: a query about two topics keeps only the one nearer to it,
-// the other falling under the cut, and a query about nothing in the index
-// still lists a miss or two, because the cut is relative to the best miss.
+// The first cut was 0.85 of the best similarity, always, a guess made on
+// three synthesized files. Measured on a real archive, twelve hours of radio
+// from a game, ten files of talk shows and music stations with their ads,
+// with 43 queries whose answers were known (names, paraphrases, Russian
+// queries over English speech, and seven queries about nothing in it),
+// similarity turned out to be a poor judge. It put an answer above a miss in
+// 58% of pairs, hardly better than a coin, while the fused rank did in 78%.
+// The pieces are why: ten seconds of a chorus, "we learned this night", is
+// near every query in general and none in particular, so a song was often
+// the best hit and the answer fell under 0.85 of it. With that cut the right
+// place came first for 20 of the 36 queries that have one.
+//
+// A passage both halves found is the better evidence, so then the fused score
+// decides, and 0.8 of it keeps, in practice, the passages found both ways at
+// a rank near the best one's. Measured on the same queries against the old
+// cut: the right place first for 27 of 36 instead of 20; 43% of the answers
+// kept instead of 26%; 1.6 misses shown beside an answer instead of 3.1; 1.4
+// places shown for a query about nothing instead of 5.3. 0.7 and 0.75 kept
+// as many answers as 0.8 and showed more misses with them; 0.85 lost answers.
+//
+// Without such a passage — a query in another language than the speech, or
+// with no word of it there — similarity decides, as before, with 0.9 rather
+// than 0.85: on the Russian queries 0.9 showed half the misses and lost no
+// answer, and the one miss over 0.85 on the synthesized files came to 0.87.
+// Those queries find little either way: the right place came first for 4 of
+// 7, where their English counterparts found it for 6.
 //
 // A reranker, bge-reranker-v2-m3 from Kronk's catalogue, was tried for the
-// job and dropped. Scoring pieces, it pushed the one exception down to 0.001
+// job and dropped. Scoring pieces, it pushed that 0.87 miss down to 0.001
 // against its answer's 0.79, but it scores a short query near zero even
 // against the right piece — "Домбай" 0.003, a query about nothing
 // 0.000–0.001 — so it would need a relative cut of its own. Scoring passages,
 // it put the wrong file first for "Домбай" and "кофе". And it is a second
-// model, 600 MB to load, and 600 ms to score 15 pieces where the whole search
-// takes 0.07–0.26 s now. If 0.85 lets noise through on a real archive, it is
-// the next thing to try, as an optional rerank role that is off unless bound.
-const closeEnough = 0.85
+// model, 600 MB to load, and 600 ms to score 15 pieces. If the misses that
+// are left matter, qwen3-reranker-0.6b is the next thing to try, as an
+// optional rerank role that is off unless bound.
+const (
+	closeFused  = 0.8
+	closeEnough = 0.9
+)
 
-// relevant keeps the first limit hits that come within closeEnough of the
-// best one. Hits that were never compared with a vector — a search by words
-// alone, or an index made before pieces — all have zero and are all kept.
-func relevant(hits []Hit, limit int) []Hit {
+func fused(h Hit) float64   { return h.Score }
+func similar(h Hit) float64 { return h.Similarity }
+
+// relevant keeps the first limit hits whose by comes within cut of the best
+// one. Hits that were never compared with a vector — a search by words alone,
+// or an index made before pieces — all have a similarity of zero and are all
+// kept.
+func relevant(hits []Hit, limit int, cut float64, by func(Hit) float64) []Hit {
 	var best float64
 	for _, h := range hits {
-		best = max(best, h.Similarity)
+		best = max(best, by(h))
 	}
 	var out []Hit
 	for _, h := range hits {
 		if len(out) == limit {
 			break
 		}
-		if h.Similarity >= closeEnough*best {
+		if by(h) >= cut*best {
 			out = append(out, h)
 		}
 	}

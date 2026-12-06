@@ -65,9 +65,11 @@ remove .seek and index again.
 
 find embeds the query and merges the passages nearest to it with those that
 share its words: the vector finds what was meant, the words find the names
-and terms. The answer for each passage is the moment of the piece in it
-nearest the query, not the start of its minute. If the embedder cannot be
-run, find says so and searches by words.
+and terms. Only the passages close to the best one are listed: when the two
+agree on some passage, those both found at a rank near its own; when they
+agree on none, those about as near the query. The answer for each passage is
+the moment of the piece in it nearest the query, not the start of its
+minute. If the embedder cannot be run, find says so and searches by words.
 
 Given no query, find reads queries from standard input, one a line, and
 answers each with one JSON line as soon as it is read. That is how a program
