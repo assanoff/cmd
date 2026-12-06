@@ -39,10 +39,67 @@ type Engine struct {
 	report *cli.Printer
 }
 
-// New installs whatever is missing and loads the model. The SDK picks a
-// llama.cpp bundle for this machine, downloads it and the model into ~/.kronk
-// if they are not there yet, and reports progress through log.
+// New installs whatever is missing and loads a model to chat with, as ask,
+// recap and tr do. The SDK picks a llama.cpp bundle for this machine,
+// downloads it and the model into ~/.kronk if they are not there yet, and
+// reports progress through log.
+//
+// The model gets a context window of chatWindow tokens and no flash
+// attention, two of AutoTune's choices overruled after measuring them on the
+// Arc graphics of a Core Ultra 5 125H, which share the system's memory.
+//
+// AutoTune gave the 4B models a window of 131072 tokens and Qwen3-4B-2507 a
+// cache of 9.6 GiB for it, near all the memory free while a recap runs. The
+// biggest call made here is recap's: a 6000-token chunk, its prompt and up to
+// 4096 tokens back. 32768 holds that with room for slides or a fold that did
+// not converge, and reserves 4.5 GiB. The window did not change the speed:
+// six minutes of a talk show took 70–78 s with 8192, 16384 or 131072. An
+// input longer than the window fails at once, with the SDK saying so.
+//
+// Flash attention is on unless told otherwise, and on this machine it costs
+// time. Qwen3-4B-2507 wrote 16.0–16.5 tokens a second without it and
+// 12.9–14.3 with it, reading the prompt as fast or faster; a recap of 24
+// minutes took 122 s instead of 170. Qwen3.5-4B read the prompt faster
+// without it, 213–215 tokens a second against 180–182, and wrote as fast.
+// A quantized cache needs flash attention, and at 32768 tokens AutoTune keeps
+// it f16.
+//
+// Speculative decoding was tried as well, with Qwen3-0.6B drafting for the
+// 4B: 8.8 tokens a second, slower than none, since both share one GPU.
 func New(ctx context.Context, name string, log kronk.Logger, report *cli.Printer) (*Engine, error) {
+	return load(ctx, name, log, report,
+		kmodel.WithContextWindow(chatWindow),
+		kmodel.WithFlashAttention(kmodel.FlashAttentionDisabled),
+	)
+}
+
+// chatWindow is the context window of a model loaded to chat; see New.
+const chatWindow = 32768
+
+// NewEmbedder is New for a model loaded only to embed: its context window is
+// embedWindow tokens rather than the one AutoTune picks.
+//
+// AutoTune sizes the window for a conversation. For Qwen3-Embedding-0.6B it
+// picked 32768 tokens and reserved 3.5 GiB of video memory for them, which an
+// embedding never uses: the SDK embeds a text in one batch and cuts it to the
+// batch, 2048 tokens, whatever the window. The reserve is not free, though.
+// On the Arc graphics of a Core Ultra 5 125H every text took four to five
+// times as long with it: a search query 0.66 s against 0.14 s, a minute of
+// speech 0.68 s against 0.18 s. The vectors came out the same to the byte.
+// A window of 1024 or 4096, or several sequences at once, was no faster than
+// 2048 and is either shorter than the batch or bigger for nothing. Flash
+// attention stays as AutoTune has it: turned off, as New does, it made
+// embedding no faster and moved the vectors a little (a cosine of 0.9987 to
+// the old ones at worst), so an index would mix two slightly different sets.
+func NewEmbedder(ctx context.Context, name string, log kronk.Logger, report *cli.Printer) (*Engine, error) {
+	return load(ctx, name, log, report, kmodel.WithContextWindow(embedWindow))
+}
+
+// embedWindow is the context window of a model loaded to embed: the prefill
+// batch, the most of a text the SDK reads to embed it.
+const embedWindow = 2048
+
+func load(ctx context.Context, name string, log kronk.Logger, report *cli.Printer, opts ...kmodel.Option) (*Engine, error) {
 	lib, err := libs.New(libs.WithDetect(ctx, log))
 	if err != nil {
 		return nil, cli.NotSetupf("selecting llama.cpp libraries: %w", err)
@@ -68,9 +125,9 @@ func New(ctx context.Context, name string, log kronk.Logger, report *cli.Printer
 	}
 
 	// AutoTune lets the SDK size the context window and KV cache from the
-	// model metadata and this machine's memory, which is what we want: no
-	// subcommand here has an opinion about either.
-	krn, err := kronk.New(
+	// model metadata and this machine's memory, except where opts say
+	// otherwise.
+	krn, err := kronk.New(append([]kmodel.Option{
 		kmodel.WithModelFiles(mp.ModelFiles),
 		// A multimodal model is two artifacts, weights and a projector, and
 		// Download returns both. The SDK ignores an empty ProjFile, so passing
@@ -79,7 +136,7 @@ func New(ctx context.Context, name string, log kronk.Logger, report *cli.Printer
 		// role from loading without half of itself.
 		kmodel.WithProjFile(mp.ProjFile),
 		kmodel.WithAutoTune(true),
-	)
+	}, opts...)...)
 	if err != nil {
 		return nil, cli.NotSetupf("loading model %q: %w", name, err)
 	}

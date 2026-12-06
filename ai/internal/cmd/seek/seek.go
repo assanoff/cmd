@@ -157,7 +157,7 @@ func (c *Command) embedder(idx *index.Index, p *cli.Printer) (*llm.Engine, error
 	if model == "" {
 		return nil, fmt.Errorf("%s is empty: \"ai seek index\" fills it", c.path())
 	}
-	return llm.New(c.ctx, model, p.Logger(), p)
+	return llm.NewEmbedder(c.ctx, model, p.Logger(), p)
 }
 
 // snippetRunes is how much of a quote a line of text output shows. A quote is

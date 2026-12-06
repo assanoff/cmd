@@ -52,7 +52,7 @@ type indexCommand struct {
 	Model   string `short:"m" long:"model" value-name:"NAME" description:"the embedding model: the embed role, or an explicit id"`
 	ASR     string `long:"asr" value-name:"NAME" description:"the speech model for a file with no transcript beside it: a role (asr, asr-fast) or a whisper model"`
 	Lang    string `short:"l" long:"lang" value-name:"CODE" description:"language hint for whisper, such as ru; empty autodetects"`
-	Threads int    `long:"threads" value-name:"N" description:"CPU threads for whisper; defaults to $AI_ASR_THREADS, else every core but two"`
+	Threads int    `long:"threads" value-name:"N" description:"CPU threads for whisper; defaults to $AI_ASR_THREADS, else half the logical CPUs"`
 	Exts    string `long:"ext" default:"mp3,mp4,wav,m4a,flac,ogg,opus,mkv,avi,mov,wmv,flv,webm,m4v,mpg,mpeg,aac" description:"comma-separated extensions to accept when walking directories"`
 	Recurse bool   `short:"r" long:"recursive" description:"descend into subdirectories of directory arguments"`
 	Force   bool   `short:"f" long:"force" description:"index again the files that are indexed and unchanged"`
@@ -115,7 +115,7 @@ func (c *indexCommand) Execute([]string) error {
 		return nil
 	}
 
-	emb, err := llm.New(ctx, model, p.Logger(), p)
+	emb, err := llm.NewEmbedder(ctx, model, p.Logger(), p)
 	if err != nil {
 		return err
 	}

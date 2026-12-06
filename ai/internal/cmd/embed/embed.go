@@ -85,7 +85,7 @@ func (c *Command) Execute([]string) error {
 	p := cli.NewPrinter(Name, c.Quiet)
 	model := config.Resolve(c.Model, config.RoleEmbed)
 
-	eng, err := llm.New(c.ctx, model, p.Logger(), p)
+	eng, err := llm.NewEmbedder(c.ctx, model, p.Logger(), p)
 	if err != nil {
 		return err
 	}

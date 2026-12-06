@@ -54,7 +54,7 @@ func Long() string {
 	n := config.ASRThreads(func(format string, args ...any) {
 		bad = fmt.Sprintf(format, args...)
 	})
-	from := "every core but two, the default"
+	from := "half the logical CPUs, the default"
 	switch {
 	case bad != "":
 		from = bad + ", so the default"
@@ -85,7 +85,7 @@ type Command struct {
 	Words   bool   `long:"words" description:"include word-level timestamps (json and vtt)"`
 	Exts    string `long:"ext" default:"mp3,mp4,wav,m4a,flac,ogg,opus,mkv,avi,mov,wmv,flv,webm,m4v,mpg,mpeg,aac" description:"comma-separated extensions to accept when walking directories"`
 	Suffix  string `long:"suffix" value-name:"S" description:"append this to each output base name"`
-	Threads int    `long:"threads" value-name:"N" description:"CPU threads for whisper; defaults to $AI_ASR_THREADS, else every core but two"`
+	Threads int    `long:"threads" value-name:"N" description:"CPU threads for whisper; defaults to $AI_ASR_THREADS, else half the logical CPUs"`
 
 	cli.Batch
 

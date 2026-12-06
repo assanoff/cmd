@@ -70,13 +70,26 @@ func Int(key string, deflt int, warn func(format string, args ...any)) int {
 }
 
 // DefaultASRThreads is how many CPU threads whisper.cpp decodes with when
-// AI_ASR_THREADS does not say. Left unset, the SDK falls back to whisper.cpp's
-// own default of at most four, which on a many-core machine leaves most of it
-// idle for hours: on Windows there is no GPU bundle for anything but CUDA, so
-// the CPU is all whisper gets. Taking every core instead would freeze the
-// desktop for the whole run, so two stay free for everything else.
+// AI_ASR_THREADS does not say: half the logical CPUs.
+//
+// Left unset, the SDK falls back to whisper.cpp's own default of at most
+// four, which on a many-core machine leaves most of it idle: on Windows there
+// is no GPU bundle for anything but CUDA, so the CPU is all whisper gets. But
+// more threads are not faster past a point. whisper.cpp splits each step
+// evenly between its threads and waits for the slowest, and a second thread
+// on a core, or a thread on a small one, is a slow one. On a Core Ultra 5
+// 125H, 18 logical CPUs on 4 performance cores with two threads each and 10
+// efficient ones, three minutes of a talk show took with the small model:
+//
+//	threads  4    6    8    9    10   12   14   16        18
+//	seconds  123  103  103  106  106  123  146  154–244   219
+//
+// with the same transcript every time. The default used to be every core but
+// two, 16 here, and the slowest of them but one. Half the logical CPUs is the
+// number of cores on a machine with two threads a core, and on this one sits
+// on the flat bottom of that curve, with half the machine left to the desktop.
 func DefaultASRThreads() int {
-	return max(1, runtime.NumCPU()-2)
+	return max(1, runtime.NumCPU()/2)
 }
 
 // ASRThreads is AI_ASR_THREADS, or DefaultASRThreads when it is unset or not a
