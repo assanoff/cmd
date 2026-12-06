@@ -48,8 +48,8 @@ tools   ai     models               hear · tr · recap · ask · embed · img �
         media  ffmpeg and yt-dlp    fetch · audio · cover · mix · trim · chapters
 ```
 
-`media`, `am` and `ai img` are planned. `fm serve` searches through `seek`
-now, so `ai seek`, which `seek` grew out of, goes next.
+`media`, `am` and `ai img` are planned. `ai seek`, which `seek` grew out of,
+is gone since ai 0.8.
 
 **Tools** do one thing and do not know who called them. Subcommands share a
 tool when they share state: the models, the index, the ffmpeg and yt-dlp
@@ -124,7 +124,6 @@ ai ask     run one prompt against a local language model
 ai recap   summarize text, map-reduce over long input
 ai tr      translate text
 ai embed   turn lines of text into vectors
-ai seek    find where something was said in audio and video
 ai stack   install and maintain the local model stack
 ```
 
@@ -159,30 +158,12 @@ Roles (`fast`, `smart`, `asr`, ...) map to concrete model names through
 `~/.config/ai/config`, so nothing hard-codes a model.
 
 `ai embed` turns lines into vectors, one JSON line each, and keeps the model
-loaded for as long as its input is open; it is what `seek` will run as a
-co-process.
+loaded for as long as its input is open; it is what [seek](#seek) runs as a
+co-process to search recordings by meaning.
 
 ```sh
 printf 'talked about taxes\n' | ai embed --query
 ```
-
-`ai seek` turns a folder of recordings into something you can search by what
-was said — "talked about taxes" finds the minute where taxes came up, in
-whichever episode and whichever language it was:
-
-```sh
-ai seek index -r ~/podcasts       # transcribe and index, once
-ai seek "talked about taxes"      # times and files, best first
-ai seek --format json "про налоги"   # the same for a script
-ai seek web                       # in a browser, with a player at the moment
-```
-
-A file with a transcript beside it (`ai hear`) is not transcribed again.
-The index is one SQLite file, `~/.local/share/ai/seek.db` unless `--db` or
-`AI_SEEK_DB` says otherwise: sqlite-vec holds a vector per minute of speech and
-FTS5 its words, so a search finds both what was meant and the exact names and
-terms. Both come from modernc.org's CGo-free builds, so `ai` still needs no C
-compiler.
 
 ```sh
 ai stack install          # libraries plus every model a role names
@@ -205,9 +186,8 @@ ai/
     asr/                  the Bucky engine — every speech model does
     config/               ~/.config/ai/config and the role table
     chunk/  subs/  walk/  prompt/
-    index/                the seek index: SQLite, sqlite-vec and FTS5
     cmd/
-      ask/  embed/  hear/  recap/  tr/  seek/  stack/
+      ask/  embed/  hear/  recap/  tr/  stack/
 ```
 
 This was five commands in five modules before (`ai-ask`, `ai-hear`, `ai-sum`,

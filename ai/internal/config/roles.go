@@ -27,7 +27,7 @@ const (
 // answers.
 const DefaultFast = "unsloth/Qwen3-1.7B-UD-Q8_K_XL"
 
-// DefaultEmbed is what ai seek embeds with when the config says nothing. It is
+// DefaultEmbed is what ai embed loads when the config says nothing. It is
 // multilingual, which a Russian transcript needs, and at 640 MB it fits beside
 // a whisper model on a small GPU.
 const DefaultEmbed = "Qwen/Qwen3-Embedding-0.6B-Q8_0"

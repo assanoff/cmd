@@ -21,7 +21,6 @@ import (
 	"github.com/assanoff/cmd/ai/internal/cmd/embed"
 	"github.com/assanoff/cmd/ai/internal/cmd/hear"
 	"github.com/assanoff/cmd/ai/internal/cmd/recap"
-	"github.com/assanoff/cmd/ai/internal/cmd/seek"
 	"github.com/assanoff/cmd/ai/internal/cmd/stack"
 	"github.com/assanoff/cmd/ai/internal/cmd/tr"
 )
@@ -64,18 +63,16 @@ func run(ctx context.Context, args []string) int {
 		return fatal(err)
 	}
 	for _, c := range subcommands(ctx) {
-		cmd, err := parser.AddCommand(c.name, c.short, c.long, c.data)
-		if err != nil {
+		if _, err := parser.AddCommand(c.name, c.short, c.long, c.data); err != nil {
 			return fatal(err)
 		}
-		cmd.SubcommandsOptional = c.verb
 	}
 
 	// Before parsing: go-flags would read the flags of an old subcommand as
 	// the top level's and report the first one as unknown, which says
 	// nothing about the name that actually changed.
-	if old, to, ok := renamedIn(args); ok {
-		log.Printf("%q is %q since ai 0.7; see \"ai %s -h\"", old, to, to)
+	if old, now, ok := goneIn(args); ok {
+		log.Printf("%q %s", old, now)
 		return cli.ExitUsage
 	}
 
@@ -115,15 +112,19 @@ func run(ctx context.Context, args []string) int {
 	return 0
 }
 
-// renamed maps an old subcommand name to its new one, so that a script written
-// against the old name is told what to change rather than shown the whole
-// help.
-var renamed = map[string]string{"sum": "recap"}
+// gone maps a subcommand that is no more to what took its place, so that a
+// script written against it is told what to change rather than shown the
+// whole help.
+var gone = map[string]string{
+	"sum": `is "recap" since ai 0.7; see "ai recap -h"`,
+	"seek": `is a command of its own since ai 0.8, seek: ` +
+		`go install github.com/assanoff/cmd/seek@latest; see "seek -h"`,
+}
 
-// renamedIn finds an old subcommand name in a command line. The subcommand is
+// goneIn finds a subcommand that is gone in a command line. The subcommand is
 // the first argument that is not a flag: the top level's only flag is
 // --version, which takes no value.
-func renamedIn(args []string) (old, to string, ok bool) {
+func goneIn(args []string) (old, now string, ok bool) {
 	for _, a := range args {
 		if a == "--" {
 			return "", "", false
@@ -131,8 +132,8 @@ func renamedIn(args []string) (old, to string, ok bool) {
 		if strings.HasPrefix(a, "-") {
 			continue
 		}
-		to, ok = renamed[a]
-		return a, to, ok
+		now, ok = gone[a]
+		return a, now, ok
 	}
 	return "", "", false
 }
@@ -145,24 +146,19 @@ type subcommand struct {
 	short string
 	long  string
 	data  any
-
-	// verb marks a group that does something of its own when none of its
-	// subcommands is named: "ai seek <query>" searches.
-	verb bool
 }
 
 func subcommands(ctx context.Context) []subcommand {
 	return []subcommand{
-		{"hear", hear.Short, hear.Long(), hear.New(ctx), false},
-		{"ask", ask.Short, ask.Long, ask.New(ctx), false},
-		{"recap", recap.Short, recap.Long, recap.New(ctx), false},
-		{"tr", tr.Short, tr.Long, tr.New(ctx), false},
-		{"embed", embed.Short, embed.Long, embed.New(ctx), false},
-		{"seek", seek.Short, seek.Long, seek.New(ctx), true},
-		{"stack", stack.Short, stack.Long, stack.New(ctx), false},
+		{"hear", hear.Short, hear.Long(), hear.New(ctx)},
+		{"ask", ask.Short, ask.Long, ask.New(ctx)},
+		{"recap", recap.Short, recap.Long, recap.New(ctx)},
+		{"tr", tr.Short, tr.Long, tr.New(ctx)},
+		{"embed", embed.Short, embed.Long, embed.New(ctx)},
+		{"stack", stack.Short, stack.Long, stack.New(ctx)},
 		// A pointer, like every other entry: go-flags scans the struct by
 		// reflection and refuses a value.
-		{"version", "Print the ai and Kronk SDK versions", versionLong, &versionCommand{}, false},
+		{"version", "Print the ai and Kronk SDK versions", versionLong, &versionCommand{}},
 	}
 }
 
