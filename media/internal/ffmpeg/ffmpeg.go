@@ -5,10 +5,12 @@
 // Package ffmpeg is what media asks of ffmpeg and ffprobe: reading the
 // chapters, title and cover an audio file carries and writing new ones into
 // it, finding the silence a file opens with and cutting it off, taking the
-// sound out of a video, and squaring a picture into a cover.
+// sound out of a video, squaring a picture into a cover, and joining tracks
+// into one file.
 //
 // Writing chapters and cutting stream-copy the audio, so the sound stays
-// bit-identical; only ToMP3 and Square encode anything. Every function that
+// bit-identical; only ToMP3, Square and a Join of tracks that differ in
+// format encode anything. Every function that
 // writes takes the path to write as given: putting the result in place, whole
 // or not at all, is the caller's business.
 package ffmpeg
@@ -138,22 +140,15 @@ func Write(path string, chs []Chapter, o Options) error {
 func embed(src, dest string, chs []Chapter, total time.Duration,
 	o Options,
 ) error {
-	meta, err := os.CreateTemp("", "media-chapters-*.txt")
+	meta, err := tempFile("media-chapters-*.txt", Metadata(chs, total))
 	if err != nil {
 		return err
 	}
-	defer func() { _ = os.Remove(meta.Name()) }()
-	if _, err := meta.Write(Metadata(chs, total)); err != nil {
-		_ = meta.Close()
-		return err
-	}
-	if err := meta.Close(); err != nil {
-		return err
-	}
+	defer func() { _ = os.Remove(meta) }()
 
 	args := []string{
 		"-hide_banner", "-loglevel", "error", "-y",
-		"-i", src, "-i", meta.Name(),
+		"-i", src, "-i", meta,
 	}
 	if o.Cover != "" {
 		args = append(args, "-i", o.Cover)
@@ -162,24 +157,45 @@ func embed(src, dest string, chs []Chapter, total time.Duration,
 	args = append(args, "-map", "0:a", "-map_metadata", "0",
 		"-map_chapters", "1", "-c:a", "copy")
 	if o.Cover != "" {
-		// attached_pic makes players take the image for cover art rather
-		// than for a one-frame video stream.
-		args = append(args, "-map", "2:v", "-c:v", "copy",
-			"-disposition:v", "attached_pic",
-			"-metadata:s:v", "title=Album cover",
-			"-metadata:s:v", "comment=Cover (front)")
+		args = append(args, coverArgs(2)...)
 	} else {
 		args = append(args, "-map", "0:v?", "-c:v", "copy")
 	}
 	if o.Title != "" {
 		args = append(args, "-metadata", "title="+o.Title)
 	}
-	if strings.EqualFold(filepath.Ext(src), ".mp3") {
-		args = append(args, "-id3v2_version", "3") // what Apple reads
-	}
-	args = append(args, dest)
-	_, err = run("ffmpeg", args...)
+	_, err = run("ffmpeg", append(args, tail(dest)...)...)
 	return err
+}
+
+// coverArgs attach the picture of the input numbered input as the cover:
+// attached_pic makes players take it for cover art rather than for a
+// one-frame video stream.
+func coverArgs(input int) []string {
+	return []string{
+		"-map", strconv.Itoa(input) + ":v", "-c:v", "copy",
+		"-disposition:v", "attached_pic",
+		"-metadata:s:v", "title=Album cover",
+		"-metadata:s:v", "comment=Cover (front)",
+	}
+}
+
+// tempFile writes data into a new temporary file and returns its name.
+func tempFile(pattern string, data []byte) (string, error) {
+	f, err := os.CreateTemp("", pattern)
+	if err != nil {
+		return "", err
+	}
+	if _, err := f.Write(data); err != nil {
+		_ = f.Close()
+		_ = os.Remove(f.Name())
+		return "", err
+	}
+	if err := f.Close(); err != nil {
+		_ = os.Remove(f.Name())
+		return "", err
+	}
+	return f.Name(), nil
 }
 
 // Metadata renders chapters in ffmpeg's metadata format. Each chapter ends a

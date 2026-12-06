@@ -12,6 +12,8 @@ Usage:
 	media trim     [-o file | -d dir | -i] [--suffix text] [--threshold dB] [--min seconds]
 	               [-r] [-j n] [-f] [-n] [-q] <audio|dir>...
 	media cover    [-o file] [--size pixels] [--at time] [-f] [-n] [-q] <picture|video|url>
+	media mix      [-o file] [--title text] [--description text] [--artist name]
+	               [--cover image] [-f] [-n] [-q] <dir|audio>...
 	media chapters [--title text] [--cover image] [--pl out.pl] [-f] [-n] [-q] <audio|dir> [tracklist|-]
 
 It is one of the tools of github.com/assanoff/cmd: it knows files and
@@ -73,6 +75,39 @@ machine's threads by default: each ffmpeg keeps one core busy and waits on
 the disk otherwise. The paths they print come out in the order of their
 inputs, whatever order the files finish in, and a file that fails is
 reported while the rest go on.
+
+# One file of many
+
+	media mix -n ./tracks                               # the tracklist it would write
+	media mix --title 'Late Set 12' --cover cover.jpg ./tracks
+	media mix -o set.mp3 intro.mp3 ./tracks outro.mp3   # an order of its own
+
+mix joins tracks into one file, a DJ set or a run of short episodes, and
+writes where each starts twice: as chapters inside the file, which every
+player shows, and as a .pl beside it, which fm reads. A directory gives the
+audio files directly in it in the order a file manager shows them, "2"
+before "10"; files named outright keep the order they are named in. The
+mix goes into the current directory, named after --title or after the one
+directory it is made of; -o names it.
+
+A chapter is named "Artist — Track" from the track's tags, or else from its
+name, which for a rip is "Artist - Track.mp3". The "007. " a downloader puts
+in front of a name to keep a playlist's order is left out, and so are the
+fullwidth lookalikes yt-dlp writes on Windows for the characters a name
+cannot hold. --artist names the artist of a track that carries none.
+
+Tracks that share a codec, a sample rate and channels the mix's container
+takes are joined by stream copy, and sound as they did. Each chapter then
+starts where the frames before it end, the encoder's padding included: that
+padding stays in at every join, and a set timed by the tracks' playing
+lengths would drift a second or two by its end. Tracks that differ are
+encoded again, as audio does, in stereo when any track is and at the sample
+rate most of them have. Every track is measured before anything is written,
+so -n shows the real timecodes, and a broken file fails the run before an
+hour of encoding rather than after.
+
+A mix is up to date while its .pl reads as it would now and it is newer than
+its tracks and its cover; then mix leaves it alone.
 
 # Chapters
 

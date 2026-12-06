@@ -9,7 +9,7 @@ command never drags in another's dependencies.
 | ------- | ------------ |
 | [ai](ai) | Transcribe, prompt, summarize, translate and search recordings with local models |
 | [seek](seek) | Find where something was said in audio and video, by meaning and by words |
-| [media](media) | Take sound out of video, trim silence, square covers, write chapters into audio |
+| [media](media) | Take sound out of video, trim silence, square covers, join tracks into one file with chapters |
 | [fm](fm) | Make, publish and play podcasts from directories of audio |
 | [go-audit](go-audit) | Run the Go linters and checkers over a module, keep and browse the reports |
 | [dupes](dupes) | Find duplicate files and directories across disks; move the extra copies aside, never delete |
@@ -49,8 +49,8 @@ tools   ai     models               hear · tr · recap · ask · embed · img �
         media  ffmpeg and yt-dlp    fetch · audio · cover · mix · trim · chapters
 ```
 
-`am` and `ai img` are planned, and `media` has `audio`, `trim`, `cover` and
-`chapters` so far. `ai seek`, which `seek` grew out of, is gone since ai 0.8.
+`am` and `ai img` are planned, and `media` has `audio`, `trim`, `cover`, `mix`
+and `chapters` so far. `ai seek`, which `seek` grew out of, is gone since ai 0.8.
 
 **Tools** do one thing and do not know who called them. Subcommands share a
 tool when they share state: the models, the index, the ffmpeg and yt-dlp
@@ -255,8 +255,8 @@ itself has none. `go doc github.com/assanoff/cmd/seek` has the shapes.
 
 `media` works on audio and video files with ffmpeg and leaves each result
 beside its source. It knows files and nothing of what they are for; `fm`
-makes podcasts of what it leaves. Fetching, joining and shrinking come next,
-in place of the shell scripts that do them now.
+makes podcasts of what it leaves. Fetching and shrinking come next, in place
+of the shell scripts that do them now.
 
 ```sh
 go install github.com/assanoff/cmd/media@latest
@@ -265,6 +265,7 @@ media audio -r ~/courses                               # lecture.mp3 beside each
 media trim -d ./trimmed ./tracks                       # the silence off their starts
 media cover --at 4:10 lecture.mkv                      # a square frame, lecture.jpg
 media cover https://youtu.be/...                       # a square thumbnail, cover.jpg
+media mix --title 'Late Set 12' ./tracks               # one file, its chapters and .pl
 media chapters set.mp3 set.pl                          # a tracklist into the file
 yt-dlp --get-description URL | media chapters set.mp3  # a video's description
 ```
@@ -274,6 +275,12 @@ by default (`-j`), and print the paths they write in the order of their
 inputs. `trim` cuts only the silence that opens a file, by stream copy; `-i`
 replaces the files, keeping the originals as `.bkp` and their dates. A cover
 is scaled until its short side fits and its middle taken, never squashed.
+
+`mix` joins tracks by stream copy when they share a format and times each
+chapter by the frames before it, padding included, so a long set does not
+drift; tracks that differ are encoded again. It names chapters from the
+tags, or from `Artist - Track.mp3`, and writes them into the file and into a
+`.pl` beside it.
 
 A chapter is any line that carries a time, leading or trailing, so a whole
 video description will do; a `.pl` is read by its own stricter rule. The

@@ -46,6 +46,7 @@ func commands() []*command {
 		audioCommand(),
 		trimCommand(),
 		coverCommand(),
+		mixCommand(),
 		chaptersCommand(),
 	}
 }
