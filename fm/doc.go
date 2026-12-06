@@ -9,7 +9,6 @@ Usage:
 
 	fm serve    [-a addr] [-p port] [-prefix path] [-u url] [-q] [dir]
 	fm gen      [-u url] [-p port] [-prefix path] [-f] [-n] [-q] [dir]
-	fm chapters [-t title] [-i cover] [-l list] [-p out.pl] [-f] [-n] [-q] <audio|dir> [tracklist]
 	fm init     [-f] [-n] [-q] [dir]
 
 There is no database and nothing to register. A podcast is a directory:
@@ -53,6 +52,12 @@ optional index, is a chapter, and may end with a link; the lines before the
 first chapter are the description. Older descriptors carried a fixed
 four-line preamble and were read by position; they read the same here, and
 so does one without the blank lines.
+
+media (github.com/assanoff/cmd/media) writes the same chapters into the
+audio itself, where every player shows them, and writes a .pl from a
+tracklist or a video description: media chapters --pl. Both read the file
+with the same code, internal/pl, kept identical in the two and checked by
+the repository's make check.
 
 # Serving
 
@@ -101,20 +106,6 @@ seek's: run seek index again after new transcripts.
 gen writes the same feed.xml and chapters documents serve renders into the
 show directories, for hosting the library without fm. A file whose content
 would not change is not touched.
-
-# Chapters inside the audio
-
-	fm chapters set.mp3 set.pl                       # a tracklist file
-	fm chapters set.mp3                              # the .pl beside it
-	yt-dlp --get-description URL | fm chapters set.mp3
-	fm chapters ./mixes                              # each file with its .pl
-
-chapters writes a tracklist into the file as real chapters, which every
-player shows. Any line carrying a time counts, leading or trailing, so a
-whole video description can be piped in. The audio is stream-copied and
-keeps its tags, its cover and its date: a feed dates an episode by its file,
-and new chapters do not make an episode new. -p writes the tracklist as a .pl
-too, which is how a description pasted from a video ends up in a feed.
 
 # A template to fill in
 
@@ -169,6 +160,7 @@ PORT (3224), PREFIX (/radio) and BASE_URL belong in ~/.config/fm/config.
 
 # Dependencies
 
-None to serve. seek for the search box, ffmpeg and ffprobe for chapters.
+None, ffmpeg included: lengths come from the MP3 headers. seek for the
+search box.
 */
 package main

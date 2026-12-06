@@ -104,8 +104,19 @@ fmt-check: ## Fail if any file is unformatted (CI gate)
 		if [ -n "$$out" ]; then echo "unformatted in $$m:"; echo "$$out"; exit 1; fi; done
 	@echo ">> formatting OK"
 
+# fm and media both read the .pl descriptor, with the same code: one file and
+# its test, copied into both modules, which import nothing from each other. A
+# change that reached one copy and missed the other would read one file two
+# ways — the drift radio and chapters had — so the copies must stay equal.
+PL_SHARED := internal/pl/pl.go internal/pl/pl_test.go
+
+.PHONY: pl-check
+pl-check: ## Fail if fm's and media's copies of the .pl reader differ
+	@for f in $(PL_SHARED); do 		cmp -s fm/$$f media/$$f || { echo "fm/$$f and media/$$f differ: change both" >&2; exit 1; }; 	done
+	@echo ">> pl copies identical"
+
 .PHONY: check
-check: fmt-check vet lint test ## Everything a release must pass
+check: fmt-check pl-check vet lint test ## Everything a release must pass
 
 # eval needs an index over a real archive and ai embed, so no gate runs it:
 # it is what a change to seek's search is measured with, before and after.

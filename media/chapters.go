@@ -6,9 +6,9 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -16,51 +16,49 @@ import (
 	"strings"
 	"time"
 
-	"github.com/assanoff/cmd/fm/internal/feed"
-	"github.com/assanoff/cmd/fm/internal/ffmpeg"
-	"github.com/assanoff/cmd/fm/internal/pl"
+	"github.com/assanoff/cmd/media/internal/ffmpeg"
+	"github.com/assanoff/cmd/media/internal/pl"
 )
 
 type chaptersOpts struct {
-	title, cover, list, plOut string
-	sw                        switches
+	title, cover, plOut string
+	sw                  switches
 }
 
 func chaptersCommand() *command {
-	fs := flag.NewFlagSet("chapters", flag.ContinueOnError)
+	f := newFlags("chapters")
 	var o chaptersOpts
-	fs.StringVar(&o.title, "t", "", "set the file's title too")
-	fs.StringVar(&o.cover, "i", "", "attach this image as the cover")
-	fs.StringVar(&o.list, "l", "", "read the tracklist from this file")
-	fs.StringVar(&o.plOut, "p", "", "also write the tracklist as a .pl descriptor here")
-	o.sw.register(fs, "write the chapters even if the file already has them")
+	f.stringVar(&o.title, "", "title", "text", "", "set the file's title too")
+	f.stringVar(&o.cover, "", "cover", "image", "", "attach this image as the cover")
+	f.stringVar(&o.plOut, "", "pl", "file", "",
+		"also write the tracklist as a .pl descriptor here")
+	o.sw.register(f, "write the chapters even if the file already has them")
 	return &command{
-		name:  "chapters",
-		usage: "chapters [-t title] [-i cover] [-l list] [-p out.pl] [-f] [-n] [-q] <audio|dir> [tracklist]",
+		name: "chapters",
+		usage: "[--title text] [--cover image] [--pl out.pl] [-f] [-n] [-q] " +
+			"<audio|dir> [tracklist|-]",
 		short: "Write a timecoded tracklist into an audio file as chapters",
-		flags: fs,
+		flags: f,
 		run: func(_ context.Context, args []string) error {
 			if len(args) == 0 || len(args) > 2 {
 				return usagef("chapters takes an audio file or a directory, and a tracklist")
-			}
-			if len(args) == 2 {
-				if o.list != "" {
-					return usagef("name the tracklist with -l or as an argument, not both")
-				}
-				o.list = args[1]
 			}
 			info, err := os.Stat(args[0])
 			if err != nil {
 				return err
 			}
 			if info.IsDir() {
-				if o.list != "" || o.plOut != "" || o.title != "" || o.cover != "" {
-					return usagef("-l, -p, -t and -i name one file; in a directory " +
-						"each file's .pl is found beside it")
+				if len(args) == 2 || o.plOut != "" || o.title != "" || o.cover != "" {
+					return usagef("a tracklist, --pl, --title and --cover name one " +
+						"file; in a directory each file's .pl is found beside it")
 				}
 				return chaptersDir(args[0], &o)
 			}
-			return chaptersFile(args[0], &o)
+			var list string
+			if len(args) == 2 {
+				list = args[1]
+			}
+			return chaptersFile(args[0], list, &o)
 		},
 	}
 }
@@ -77,13 +75,12 @@ func chaptersDir(dir string, o *chaptersOpts) error {
 			continue
 		}
 		path := filepath.Join(dir, e.Name())
-		if _, err := os.Stat(stem(path) + ".pl"); err != nil {
+		sidecar := stem(path) + ".pl"
+		if _, err := os.Stat(sidecar); err != nil {
 			continue
 		}
 		found = true
-		one := *o
-		one.list = stem(path) + ".pl"
-		if err := chaptersFile(path, &one); err != nil {
+		if err := chaptersFile(path, sidecar, o); err != nil {
 			o.sw.say("%s: %v", e.Name(), err)
 			failed = true
 		}
@@ -97,33 +94,33 @@ func chaptersDir(dir string, o *chaptersOpts) error {
 	return nil
 }
 
-func chaptersFile(audio string, o *chaptersOpts) error {
-	text, source, err := tracklist(audio, o.list)
+func chaptersFile(audio, list string, o *chaptersOpts) error {
+	text, source, err := tracklist(audio, list)
 	if err != nil {
 		return err
 	}
-	var list []pl.Chapter
+	var chapters []pl.Chapter
 	if strings.EqualFold(filepath.Ext(source), ".pl") {
-		list = pl.ParsePL(text).Chapters
+		chapters = pl.ParsePL(text).Chapters
 	} else {
-		list = pl.Parse(text)
+		chapters = pl.Parse(text)
 	}
-	list, dropped := pl.Order(list)
+	chapters, dropped := pl.Order(chapters)
 	for _, c := range dropped {
 		o.sw.say("%s: skipping %q at %s, it does not move forward",
 			filepath.Base(audio), c.Title, pl.Stamp(c.Start))
 	}
-	if len(list) == 0 {
+	if len(chapters) == 0 {
 		return fmt.Errorf("no tracklist lines in %s", source)
 	}
-	chs := make([]ffmpeg.Chapter, len(list))
-	for i, c := range list {
+	chs := make([]ffmpeg.Chapter, len(chapters))
+	for i, c := range chapters {
 		chs[i] = ffmpeg.Chapter{Start: c.Start, Title: c.Title}
 	}
 
 	if o.plOut != "" {
-		title := cmpOr(o.title, filepath.Base(stem(audio)))
-		doc := pl.Format(pl.Doc{Title: title, Chapters: list})
+		title := cmp.Or(o.title, filepath.Base(stem(audio)))
+		doc := pl.Format(pl.Doc{Title: title, Chapters: chapters})
 		if err := writeIfChanged(o.plOut, doc, &o.sw); err != nil {
 			return err
 		}
@@ -139,18 +136,19 @@ func chaptersFile(audio string, o *chaptersOpts) error {
 	}
 	if o.sw.dry {
 		o.sw.say("%s: would write %s from %s", filepath.Base(audio),
-			feed.Count(len(chs), "chapter"), source)
+			count(len(chs), "chapter"), source)
 		for _, c := range chs {
-			fmt.Fprintf(os.Stderr, "%10s  %s\n", pl.Stamp(c.Start), c.Title)
+			_, _ = fmt.Fprintf(stderr, "%10s  %s\n", pl.Stamp(c.Start), c.Title)
 		}
 		return nil
 	}
 	o.sw.say("%s: writing %s from %s", filepath.Base(audio),
-		feed.Count(len(chs), "chapter"), source)
-	if err := ffmpeg.Write(audio, chs, ffmpeg.Options{Cover: o.cover, Title: o.title}); err != nil {
+		count(len(chs), "chapter"), source)
+	err = ffmpeg.Write(audio, chs, ffmpeg.Options{Cover: o.cover, Title: o.title})
+	if err != nil {
 		return err
 	}
-	fmt.Println(audio)
+	_, _ = fmt.Fprintln(stdout, audio)
 	return nil
 }
 
@@ -181,20 +179,29 @@ func upToDate(audio string, info ffmpeg.Info, chs []ffmpeg.Chapter,
 	return true
 }
 
-// tracklist finds the text to read chapters from: a named file, then
-// standard input, then the .pl beside the audio.
+// tracklist finds the text to read chapters from: a named file, or standard
+// input when it is named "-"; then, with none named, standard input when
+// something is piped in, then the .pl beside the audio.
 //
 // The pipe outranks the sibling on purpose: piping a description in is a
 // choice, while a .pl beside the file is often left from an earlier run.
 func tracklist(audio, list string) (text, source string, err error) {
-	if list != "" {
+	switch list {
+	case "-":
+		b, err := io.ReadAll(os.Stdin)
+		if err != nil {
+			return "", "", err
+		}
+		return string(b), "standard input", nil
+	case "":
+	default:
 		b, err := os.ReadFile(list)
 		if err != nil {
 			return "", "", err
 		}
 		return string(b), list, nil
 	}
-	if b, ok := readStdin(); ok {
+	if b, ok := piped(); ok {
 		return string(b), "standard input", nil
 	}
 	sidecar := stem(audio) + ".pl"
@@ -204,11 +211,11 @@ func tracklist(audio, list string) (text, source string, err error) {
 	return "", "", usagef("no tracklist: name one, pipe one in or put a .pl beside the audio")
 }
 
-// readStdin returns what was piped in. Only a pipe or a redirected file
-// counts — standard input may be a socket inherited from whatever started
-// the process, and reading that would hang — and an empty pipe does not, so
-// the .pl beside the audio is still found under cron.
-func readStdin() ([]byte, bool) {
+// piped returns what was piped in. Only a pipe or a redirected file counts —
+// standard input may be a socket inherited from whatever started the
+// process, and reading that would hang — and an empty pipe does not, so the
+// .pl beside the audio is still found under cron.
+func piped() ([]byte, bool) {
 	info, err := os.Stdin.Stat()
 	if err != nil {
 		return nil, false
@@ -236,17 +243,10 @@ func writeIfChanged(path string, data []byte, sw *switches) error {
 	if err := os.WriteFile(path, data, 0o644); err != nil {
 		return err
 	}
-	fmt.Println(path)
+	_, _ = fmt.Fprintln(stdout, path)
 	return nil
 }
 
 func stem(path string) string {
 	return strings.TrimSuffix(path, filepath.Ext(path))
-}
-
-func cmpOr(a, b string) string {
-	if a != "" {
-		return a
-	}
-	return b
 }

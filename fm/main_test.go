@@ -9,14 +9,12 @@ import (
 	"errors"
 	"flag"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/assanoff/cmd/fm/internal/feed"
-	"github.com/assanoff/cmd/fm/internal/ffmpeg"
 	"github.com/assanoff/cmd/fm/internal/library"
 )
 
@@ -90,57 +88,6 @@ func TestGenIsIdempotent(t *testing.T) {
 	}
 	if modTime(t, feedPath).Equal(old) {
 		t.Error("-f did not write the feed")
-	}
-}
-
-// TestChaptersIsIdempotent writes chapters into a real file, then runs
-// again: the file must be left as it is.
-func TestChaptersIsIdempotent(t *testing.T) {
-	if testing.Short() {
-		t.Skip("runs ffmpeg")
-	}
-	if _, err := exec.LookPath("ffmpeg"); err != nil {
-		t.Skip("no ffmpeg")
-	}
-	dir := t.TempDir()
-	audio := filepath.Join(dir, "Set.mp3")
-	if out, err := exec.Command("ffmpeg", "-hide_banner", "-loglevel", "error",
-		"-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono", "-t", "6",
-		"-c:a", "libmp3lame", "-b:a", "64k", audio).CombinedOutput(); err != nil {
-		t.Skipf("cannot make a test file: %v %s", err, out)
-	}
-	mustWrite(t, filepath.Join(dir, "Set.pl"),
-		[]byte("Set\n\nA set.\n\n1. 0:00:00 A - B\n2. 0:00:03 C - D\n"))
-
-	o := chaptersOpts{sw: switches{quiet: true}}
-	if err := chaptersFile(audio, &o); err != nil {
-		t.Fatal(err)
-	}
-	info, err := ffmpeg.Probe(audio)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(info.Chapters) != 2 || info.Chapters[1].Title != "C — D" {
-		t.Fatalf("chapters = %+v", info.Chapters)
-	}
-
-	before, _ := os.ReadFile(audio)
-	if err := chaptersFile(audio, &o); err != nil {
-		t.Fatal(err)
-	}
-	after, _ := os.ReadFile(audio)
-	if !bytes.Equal(before, after) {
-		t.Error("a second run rewrote a file that already had its chapters")
-	}
-
-	mustWrite(t, filepath.Join(dir, "Set.pl"),
-		[]byte("Set\n\nA set.\n\n1. 0:00:00 A - B\n2. 0:00:04 C - D\n"))
-	dry := chaptersOpts{sw: switches{dry: true, quiet: true}}
-	if err := chaptersFile(audio, &dry); err != nil {
-		t.Fatal(err)
-	}
-	if now, _ := os.ReadFile(audio); !bytes.Equal(now, after) {
-		t.Error("-n changed the file")
 	}
 }
 

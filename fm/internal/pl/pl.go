@@ -2,10 +2,8 @@
 // Use of this source code is governed by an MIT-style
 // license that can be found in the LICENSE file.
 
-// Package pl reads and writes tracklists: the .pl descriptor that sits beside
-// an episode, and the timestamped lines a video description carries.
-//
-// A .pl file is a title, a description and a list of chapters:
+// Package pl reads the .pl descriptor that sits beside an episode: a title,
+// a description and a list of chapters.
 //
 //	Late Set 12
 //
@@ -18,12 +16,15 @@
 // optional index, is a chapter; the lines before the first chapter are the
 // description. The blank lines are for people: older files carry them and
 // newer ones may not, and both read the same.
+//
+// This file and its test are the same in fm and in media, which both read a
+// .pl, and the repository's make check fails when the copies differ: a feed
+// and the chapters inside the audio must never read one file two ways. What
+// only one of them needs goes into a file of its own.
 package pl
 
 import (
-	"bytes"
 	"cmp"
-	"fmt"
 	"regexp"
 	"slices"
 	"strconv"
@@ -51,15 +52,10 @@ var (
 	leading = regexp.MustCompile(
 		`^(?:[0-9]{1,3}[.)][ \t]+)?[\[(]?((?:[0-9]+:)?[0-9]{1,2}:[0-9]{2})[\])]?(?:[ \t]+|$)`)
 
-	// In free text the time may also trail: "Artist - Track 7:45".
-	trailing = regexp.MustCompile(
-		`[ \t][\[(]?((?:[0-9]+:)?[0-9]{1,2}:[0-9]{2})[\])]?$`)
-
-	indexPrefix = regexp.MustCompile(`^[0-9]{1,3}[.)][ \t]+`)
-	link        = regexp.MustCompile(`https?://[^ \t]+`)
-	leadJunk    = regexp.MustCompile(`^[ \t\-–—:.)\]]+`)
-	trailJunk   = regexp.MustCompile(`[ \t\-–—:.(\[]+$`)
-	spaces      = regexp.MustCompile(`[ \t]+`)
+	link      = regexp.MustCompile(`https?://[^ \t]+`)
+	leadJunk  = regexp.MustCompile(`^[ \t\-–—:.)\]]+`)
+	trailJunk = regexp.MustCompile(`[ \t\-–—:.(\[]+$`)
+	spaces    = regexp.MustCompile(`[ \t]+`)
 )
 
 // ParsePL reads a .pl descriptor.
@@ -113,38 +109,6 @@ func plLine(line string) (Chapter, bool) {
 	return Chapter{Start: start, Title: title, URL: url}, true
 }
 
-// Parse pulls every line that reads like a track out of arbitrary text and
-// ignores the rest, which is what makes it safe to paste a whole video
-// description: a tracklist there sits among prose, links and thanks, with
-// the time leading or trailing, with or without an index and brackets.
-func Parse(text string) []Chapter {
-	var out []Chapter
-	for line := range strings.Lines(clean(text)) {
-		line = strings.TrimSpace(line)
-		if line == "" {
-			continue
-		}
-		if ch, ok := plLine(line); ok {
-			out = append(out, ch)
-			continue
-		}
-		bare := indexPrefix.ReplaceAllString(line, "")
-		m := trailing.FindStringSubmatchIndex(bare)
-		if m == nil {
-			continue
-		}
-		start, ok := seconds(bare[m[2]:m[3]])
-		if !ok {
-			continue
-		}
-		title, url := splitLink(bare[:m[0]])
-		if title = cleanTitle(title); title != "" {
-			out = append(out, Chapter{Start: start, Title: title, URL: url})
-		}
-	}
-	return out
-}
-
 // Order sorts the chapters by time and drops every one that does not move
 // forward. A repeated timestamp makes a zero-length chapter, which players
 // render as a glitch rather than an error, so the caller is handed what was
@@ -162,36 +126,6 @@ func Order(chs []Chapter) (kept, dropped []Chapter) {
 		kept = append(kept, c)
 	}
 	return kept, dropped
-}
-
-// Format writes a descriptor in the shape ParsePL reads and older readers
-// expect: the title, a blank, the description, a blank, then one numbered
-// chapter per line.
-func Format(doc Doc) []byte {
-	var b bytes.Buffer
-	b.WriteString(oneLine(doc.Title) + "\n\n")
-	desc := strings.TrimSpace(doc.Description)
-	if desc == "" {
-		desc = fmt.Sprintf("%d chapters", len(doc.Chapters))
-		if len(doc.Chapters) == 1 {
-			desc = "1 chapter"
-		}
-	}
-	b.WriteString(desc + "\n\n")
-	for i, c := range doc.Chapters {
-		fmt.Fprintf(&b, "%d. %s %s", i+1, Stamp(c.Start), oneLine(c.Title))
-		if c.URL != "" {
-			b.WriteString(" " + c.URL)
-		}
-		b.WriteByte('\n')
-	}
-	return b.Bytes()
-}
-
-// Stamp writes a time as H:MM:SS, the form a tracklist line carries.
-func Stamp(d time.Duration) string {
-	s := int64(d / time.Second)
-	return fmt.Sprintf("%d:%02d:%02d", s/3600, s%3600/60, s%60)
 }
 
 // seconds reads "MM:SS" or "H:MM:SS".
@@ -265,8 +199,4 @@ func paragraphs(lines []string) string {
 		out = out[:len(out)-1]
 	}
 	return strings.Join(out, "\n")
-}
-
-func oneLine(s string) string {
-	return strings.Join(strings.Fields(s), " ")
 }

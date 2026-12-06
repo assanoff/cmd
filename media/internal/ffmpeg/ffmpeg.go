@@ -2,8 +2,9 @@
 // Use of this source code is governed by an MIT-style
 // license that can be found in the LICENSE file.
 
-// Package ffmpeg is what fm asks of ffmpeg and ffprobe: reading the chapters,
-// title and cover an audio file carries, and writing new ones into it.
+// Package ffmpeg is what media asks of ffmpeg and ffprobe: reading the
+// chapters, title and cover an audio file carries, and writing new ones into
+// it.
 //
 // The audio is always stream-copied. Nothing here re-encodes, so whatever is
 // written, the sound stays bit-identical.
@@ -113,7 +114,7 @@ func Write(path string, chs []Chapter, o Options) error {
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".fm-*"+filepath.Ext(path))
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".media-*"+filepath.Ext(path))
 	if err != nil {
 		return err
 	}
@@ -134,7 +135,7 @@ func Write(path string, chs []Chapter, o Options) error {
 func embed(src, dest string, chs []Chapter, total time.Duration,
 	o Options,
 ) error {
-	meta, err := os.CreateTemp("", "fm-chapters-*.txt")
+	meta, err := os.CreateTemp("", "media-chapters-*.txt")
 	if err != nil {
 		return err
 	}

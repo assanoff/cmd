@@ -9,6 +9,7 @@ command never drags in another's dependencies.
 | ------- | ------------ |
 | [ai](ai) | Transcribe, prompt, summarize, translate and search recordings with local models |
 | [seek](seek) | Find where something was said in audio and video, by meaning and by words |
+| [media](media) | Write chapters into audio files; the rest of the ffmpeg and yt-dlp toolchain to come |
 | [fm](fm) | Make, publish and play podcasts from directories of audio |
 | [go-audit](go-audit) | Run the Go linters and checkers over a module, keep and browse the reports |
 | [dupes](dupes) | Find duplicate files and directories across disks; move the extra copies aside, never delete |
@@ -48,8 +49,8 @@ tools   ai     models               hear · tr · recap · ask · embed · img �
         media  ffmpeg and yt-dlp    fetch · audio · cover · mix · trim · chapters
 ```
 
-`media`, `am` and `ai img` are planned. `ai seek`, which `seek` grew out of,
-is gone since ai 0.8.
+`am` and `ai img` are planned, and `media` has only `chapters` so far. `ai
+seek`, which `seek` grew out of, is gone since ai 0.8.
 
 **Tools** do one thing and do not know who called them. Subcommands share a
 tool when they share state: the models, the index, the ffmpeg and yt-dlp
@@ -88,6 +89,7 @@ means the same thing in every tool and app:
 | `-q, --quiet` | report errors only |
 | `-n, --dry-run` | say what would be done, change nothing |
 | `-f, --force` | do it again although the result is there |
+| `-i, --in-place` | change the input itself instead of writing beside it |
 | `-r, --recursive` | descend into directory arguments |
 | `-o, --output FILE` | write the result to FILE |
 | `-d, --output-dir DIR` | write the results below DIR |
@@ -248,19 +250,42 @@ json`, a query a line on `find`'s standard input for a program that keeps one
 on localhost. That is the interface a page or a player is built on; `seek`
 itself has none. `go doc github.com/assanoff/cmd/seek` has the shapes.
 
+## media
+
+`media` works on audio and video files with ffmpeg and leaves each result
+beside its source. It knows files and nothing of what they are for; `fm`
+makes podcasts of what it leaves. So far it writes chapters. Fetching,
+extracting, trimming, joining and shrinking come next, in place of the shell
+scripts that do them now.
+
+```sh
+go install github.com/assanoff/cmd/media@latest
+
+media chapters set.mp3 set.pl                          # a tracklist into the file
+yt-dlp --get-description URL | media chapters set.mp3  # a video's description
+media chapters --pl set.pl set.mp3 notes.txt           # and the .pl fm reads
+```
+
+A chapter is any line that carries a time, leading or trailing, so a whole
+video description will do; a `.pl` is read by its own stricter rule. The
+audio is stream-copied and keeps its tags, its cover and its date. `fm` and
+`media` read a `.pl` with the same code, one file copied into both modules,
+and `make check` fails when the copies differ: `radio` and `chapters` once
+read one tracklist two ways.
+
 ## fm
 
 `fm` makes, publishes and plays podcasts from plain directories of audio. It
-has no Go dependencies and loads no model: serving takes nothing, writing
-chapters takes ffmpeg, and the transcripts it shows come from
-[ai](#ai) (`ai hear --files-from radio/hear.list`).
+has no Go dependencies and loads no model, and serving needs nothing, not
+even ffmpeg. The chapters inside the audio are [media](#media)'s to write, and
+the transcripts it shows come from [ai](#ai) (`ai hear --files-from
+radio/hear.list`).
 
 ```sh
 go install github.com/assanoff/cmd/fm@latest
 
 cd ~/Music/gta/radio
 fm serve .              # feeds for the phone, pages for the browser
-fm chapters ./mixes     # each file's .pl into the file, as real chapters
 fm init .               # an fm.conf template in every show
 fm gen .                # the feeds written to disk, to host without fm
 ```
@@ -289,7 +314,8 @@ before the operands. `fm -h` and
 
 It replaces `radio` and `chapters`, which wrote the same tracklist into a
 feed and into the audio with two parsers that read it differently; their
-last releases still install.
+last releases still install. `fm chapters` moved to `media chapters` in fm
+0.7.
 
 ## go-audit
 
@@ -533,7 +559,8 @@ Going to v2 needs the module path to end in `/v2` first; `make release-major`
 says so rather than cutting a tag Go cannot resolve.
 
 Development targets take the same `MOD=` selector and run over every command
-without it. `make check` is the gate: `fmt-check`, `vet`, `lint`, `test`.
+without it. `make check` is the gate: `fmt-check`, `pl-check`, `vet`, `lint`,
+`test`.
 
 ```sh
 make check              # all commands

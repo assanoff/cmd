@@ -60,37 +60,6 @@ func TestParsePLDescriptionParagraphs(t *testing.T) {
 	}
 }
 
-func TestParseFreeText(t *testing.T) {
-	text := `Thanks for watching! Tracklist:
-0:00 Intro
-[1:02:14] Artist – Track (Remix)
-Artist - Track 7:45
-3) 12:30 Someone - Something https://youtu.be/x
-Visit https://example.com at 10:00 sharp?
-`
-	got := Parse(text)
-	want := []Chapter{
-		{Start: 0, Title: "Intro"},
-		{Start: sec(3734), Title: "Artist – Track (Remix)"},
-		{Start: sec(465), Title: "Artist - Track"},
-		{Start: sec(750), Title: "Someone — Something", URL: "https://youtu.be/x"},
-	}
-	if len(got) != len(want) {
-		t.Fatalf("got %+v", got)
-	}
-	for i := range want {
-		if got[i] != want[i] {
-			t.Errorf("%d: got %+v, want %+v", i, got[i], want[i])
-		}
-	}
-}
-
-func TestParseRejectsImpossibleTimes(t *testing.T) {
-	if got := Parse("1:75:00 nope\n99:99 nope"); len(got) != 0 {
-		t.Errorf("got %+v", got)
-	}
-}
-
 func TestOrder(t *testing.T) {
 	kept, dropped := Order([]Chapter{
 		{Start: sec(60), Title: "b"},
@@ -102,25 +71,5 @@ func TestOrder(t *testing.T) {
 	}
 	if len(dropped) != 1 || dropped[0].Title != "dup" {
 		t.Errorf("dropped = %+v", dropped)
-	}
-}
-
-func TestFormatRoundTrip(t *testing.T) {
-	doc := Doc{
-		Title:       "Mix",
-		Description: "Two tracks",
-		Chapters: []Chapter{
-			{Start: 0, Title: "A — B"},
-			{Start: sec(3725), Title: "C — D", URL: "https://x.y/z"},
-		},
-	}
-	got := ParsePL(string(Format(doc)))
-	if got.Title != doc.Title || got.Description != doc.Description ||
-		len(got.Chapters) != 2 || got.Chapters[1] != doc.Chapters[1] {
-		t.Errorf("round trip: got %+v", got)
-	}
-	if s := string(Format(doc)); s[:len("Mix\n\nTwo tracks\n\n1. 0:00:00")] !=
-		"Mix\n\nTwo tracks\n\n1. 0:00:00" {
-		t.Errorf("format = %q", s)
 	}
 }

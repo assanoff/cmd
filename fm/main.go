@@ -41,9 +41,18 @@ func init() {
 	commands = []*command{
 		serveCommand(),
 		genCommand(),
-		chaptersCommand(),
 		initCommand(),
 	}
+}
+
+// gone maps a command that is no more to what took its place, so that a
+// script written against it is told what to change rather than shown the
+// whole help.
+var gone = map[string]string{
+	"hear": `is "ai hear --files-from radio/hear.list" since fm 0.6; ` +
+		`see "go doc github.com/assanoff/cmd/fm"`,
+	"chapters": `is "media chapters" since fm 0.7 ` +
+		`(go install github.com/assanoff/cmd/media@latest); see "media chapters -h"`,
 }
 
 func usage() {
@@ -83,6 +92,10 @@ func main() {
 		usage()
 	}
 
+	if now, ok := gone[args[0]]; ok {
+		log.Printf("%q %s", args[0], now)
+		os.Exit(exitUsage)
+	}
 	cmd := lookup(args[0])
 	if cmd == nil {
 		fmt.Fprintf(os.Stderr, "fm: unknown command %q\n\n", args[0])
