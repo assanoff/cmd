@@ -141,7 +141,7 @@ func printRoles() error {
 func printRole(w io.Writer, inst installed, r config.Role) {
 	name := r.Model()
 	if name == "" {
-		_, _ = fmt.Fprintf(w, "  %s\t%s\t(unbound)\n", r.Name, r.Backend)
+		_, _ = fmt.Fprintf(w, "  %s\t%s\t(unbound)\t\n", r.Name, r.Backend)
 		return
 	}
 	state := "MISSING"
