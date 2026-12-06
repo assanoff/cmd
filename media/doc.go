@@ -8,6 +8,7 @@ beside its source under the same name.
 
 Usage:
 
+	media fetch    [--video] [-l code] [-d dir] [-f] [-n] [-q] <url>... [-- yt-dlp args]
 	media audio    [-o file | -d dir] [-r] [-j n] [-f] [-n] [-q] <video|dir>...
 	media trim     [-o file | -d dir | -i] [--suffix text] [--threshold dB] [--min seconds]
 	               [-r] [-j n] [-f] [-n] [-q] <audio|dir>...
@@ -24,6 +25,33 @@ Standard output carries the paths written, one per line, for the next
 program to read; progress and errors go to standard error. A result is
 written beside its destination and renamed into place, so it appears whole
 or not at all.
+
+# Downloading
+
+	media fetch https://youtu.be/...                    # Title.mp3
+	media fetch -d ./tracks 'https://youtube.com/playlist?list=...'
+	media fetch --video -l ru https://youtu.be/...      # Title.mp4, dubbed in Russian
+	media fetch -n -d ./tracks URL                      # what is new in a playlist
+	media fetch URL -- --playlist-items 1-3             # the rest goes to yt-dlp
+
+fetch downloads with yt-dlp the sound of videos, as an MP3 of the quality
+audio writes, at 44.1 kHz so that a playlist's tracks share a format and mix
+joins them by stream copy. With --video it downloads the videos, as MP4 of up
+to 1080p, in H.264 and AAC where the site has them, which every player plays.
+-l takes the audio track in that language where a video has several, and the
+original otherwise.
+
+A playlist's files are named "007. Title", so that their names keep the
+playlist's order; mix leaves the number out of its chapters. A URL of a video
+inside a playlist means that video: the playlist has a URL of its own. The
+artist is tagged only where the site knows it, not as the channel that
+uploaded the video.
+
+What was downloaded is listed in the directory, in .fetched-audio or
+.fetched-video, and a second run fetches only what is new without asking the
+site about the rest; -f fetches all of it again. The paths fetched are printed
+on standard output, and yt-dlp's progress and errors go to standard error.
+After -- the arguments go to yt-dlp as they are.
 
 # Sound out of a video
 
@@ -154,7 +182,7 @@ argument is an operand, for a file whose name starts with a dash.
 
 # Dependencies
 
-ffmpeg and ffprobe. For a URL, yt-dlp, and node for the checks YouTube puts
-its pages behind.
+ffmpeg and ffprobe. For fetch and a cover from a URL, yt-dlp, and node for
+the checks YouTube puts its pages behind.
 */
 package main

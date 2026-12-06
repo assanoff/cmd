@@ -54,3 +54,95 @@ func Thumbnail(url, dir string) (string, error) {
 	}
 	return found[0], nil
 }
+
+// Fetch is a download: what to take of the videos at URLs, and where to put
+// it.
+type Fetch struct {
+	URLs  []string
+	Dir   string
+	Video bool   // the video, as MP4; otherwise its sound, as MP3
+	Lang  string // the language of the audio track to take, where there are several
+	Again bool   // download again what Dir's archive lists as downloaded
+	Extra []string
+}
+
+// Archive is the file in which yt-dlp lists what it has downloaded into Dir,
+// and skips it the next time without asking the site. Sound and video keep
+// lists of their own: a playlist whose sound is in a directory still has its
+// videos to fetch there.
+func (f Fetch) Archive() string {
+	if f.Video {
+		return filepath.Join(f.Dir, ".fetched-video")
+	}
+	return filepath.Join(f.Dir, ".fetched-audio")
+}
+
+// A download is named by its title, behind its place in a playlist:
+// "007. Title", so that the order of the names is the playlist's.
+const (
+	place = "%(playlist_index&{:03d}. |)s"
+	name  = place + "%(title)s"
+)
+
+// Args are yt-dlp's arguments for f. yt-dlp then prints the path of each
+// file it puts in place on standard output, and nothing else there.
+//
+// The sound becomes an MP3 of VBR quality 2, as the audio command writes,
+// resampled to 44.1 kHz: a playlist's tracks then share a format, and mix
+// joins them by stream copy. A video is an MP4 of up to 1080p, in H.264 and
+// AAC where the site has them: YouTube's best is often AV1 or VP9 and Opus,
+// which a good many players and phones do not play.
+func (f Fetch) Args() []string {
+	args := f.common()
+	args = append(args, "-o", name+".%(ext)s", "--print", "after_move:filepath",
+		"--embed-metadata",
+		// The artist only where the site knows it: yt-dlp would otherwise tag
+		// every track with the name of the channel that uploaded it.
+		"--parse-metadata", "%(artist|)s:(?P<meta_artist>.*)")
+	lang := ""
+	if f.Lang != "" {
+		lang = "[language^=" + f.Lang + "]"
+	}
+	if f.Video {
+		args = append(args, "-f", "bv*+ba"+lang+"/bv*+ba/b",
+			"-S", "vcodec:h264,res:1080,acodec:aac", "--merge-output-format", "mp4")
+	} else {
+		args = append(args, "-f", "ba"+lang+"/ba/b",
+			"-x", "--audio-format", "mp3", "--audio-quality", "2",
+			"--postprocessor-args", "ExtractAudio:-ar 44100")
+	}
+	if f.Again {
+		args = append(args, "--force-overwrites")
+	}
+	return f.urls(args)
+}
+
+// ListArgs are yt-dlp's arguments to print the name of each file f would
+// download, but for its extension, without downloading anything: a
+// playlist's entries are listed as the playlist names them, without a
+// request for each.
+func (f Fetch) ListArgs() []string {
+	args := append(f.common(), "--simulate", "--flat-playlist",
+		// S cleans the title as the download's name is cleaned.
+		"--print", place+"%(title)S")
+	return f.urls(args)
+}
+
+// common are the arguments of every run. A URL of a video inside a playlist
+// means that video: the whole playlist takes its own URL. The output is
+// UTF-8, which a pipe on Windows otherwise gets in the code page of the
+// console, with every letter outside it lost.
+func (f Fetch) common() []string {
+	args := []string{"--encoding", "utf-8", "--no-playlist", "-P", f.Dir}
+	if !f.Again {
+		args = append(args, "--download-archive", f.Archive())
+	}
+	return args
+}
+
+// urls ends args with the extra arguments and the URLs, after a "--" that
+// keeps a URL from being read as an option.
+func (f Fetch) urls(args []string) []string {
+	args = append(args, f.Extra...)
+	return append(append(args, "--"), f.URLs...)
+}

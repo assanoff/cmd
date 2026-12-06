@@ -9,7 +9,7 @@ command never drags in another's dependencies.
 | ------- | ------------ |
 | [ai](ai) | Transcribe, prompt, summarize, translate and search recordings with local models |
 | [seek](seek) | Find where something was said in audio and video, by meaning and by words |
-| [media](media) | Take sound out of video, trim silence, square covers, join tracks into one file with chapters |
+| [media](media) | Download sound and video, trim silence, square covers, join tracks into one file with chapters |
 | [fm](fm) | Make, publish and play podcasts from directories of audio |
 | [go-audit](go-audit) | Run the Go linters and checkers over a module, keep and browse the reports |
 | [dupes](dupes) | Find duplicate files and directories across disks; move the extra copies aside, never delete |
@@ -49,8 +49,8 @@ tools   ai     models               hear · tr · recap · ask · embed · img �
         media  ffmpeg and yt-dlp    fetch · audio · cover · mix · trim · chapters
 ```
 
-`am` and `ai img` are planned, and `media` has `audio`, `trim`, `cover`, `mix`
-and `chapters` so far. `ai seek`, which `seek` grew out of, is gone since ai 0.8.
+`am` and `ai img` are planned, and `media` has `fetch`, `audio`, `trim`,
+`cover`, `mix` and `chapters` so far. `ai seek`, which `seek` grew out of, is gone since ai 0.8.
 
 **Tools** do one thing and do not know who called them. Subcommands share a
 tool when they share state: the models, the index, the ffmpeg and yt-dlp
@@ -255,12 +255,14 @@ itself has none. `go doc github.com/assanoff/cmd/seek` has the shapes.
 
 `media` works on audio and video files with ffmpeg and leaves each result
 beside its source. It knows files and nothing of what they are for; `fm`
-makes podcasts of what it leaves. Fetching and shrinking come next, in place
-of the shell scripts that do them now.
+makes podcasts of what it leaves. Shrinking video comes next, in place of
+the shell scripts that do it now.
 
 ```sh
 go install github.com/assanoff/cmd/media@latest
 
+media fetch -d ./tracks 'https://youtube.com/playlist?list=...'  # 007. Title.mp3 each
+media fetch --video -l ru https://youtu.be/...         # the video, dubbed in Russian
 media audio -r ~/courses                               # lecture.mp3 beside each video
 media trim -d ./trimmed ./tracks                       # the silence off their starts
 media cover --at 4:10 lecture.mkv                      # a square frame, lecture.jpg
@@ -270,7 +272,10 @@ media chapters set.mp3 set.pl                          # a tracklist into the fi
 yt-dlp --get-description URL | media chapters set.mp3  # a video's description
 ```
 
-`audio` and `trim` work on several files at once, half the machine's threads
+`fetch` downloads through yt-dlp: the sound as MP3 at 44.1 kHz, which `mix`
+joins without encoding again, or with `--video` an MP4 in H.264 and AAC. A
+second run fetches only what is new, and everything after `--` goes to
+yt-dlp. `audio` and `trim` work on several files at once, half the machine's threads
 by default (`-j`), and print the paths they write in the order of their
 inputs. `trim` cuts only the silence that opens a file, by stream copy; `-i`
 replaces the files, keeping the originals as `.bkp` and their dates. A cover

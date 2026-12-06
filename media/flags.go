@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"text/tabwriter"
@@ -24,6 +25,12 @@ import (
 type flags struct {
 	fs   *flag.FlagSet
 	opts []option
+
+	// passthrough makes a "--" after the operands the start of arguments for
+	// another program, which parse leaves in rest: "media fetch URL --
+	// --playlist-items 1-3" hands the last two to yt-dlp.
+	passthrough bool
+	rest        []string
 }
 
 // option is one line of help.
@@ -92,6 +99,9 @@ func (f *flags) parse(args []string) ([]string, error) {
 	// dash is named.
 	if n := len(args) - len(operands); n > 0 && args[n-1] == "--" {
 		return operands, nil
+	}
+	if i := slices.Index(operands, "--"); f.passthrough && i >= 0 {
+		operands, f.rest = operands[:i], operands[i+1:]
 	}
 	for _, a := range operands {
 		if len(a) > 1 && strings.HasPrefix(a, "-") {
