@@ -11,7 +11,6 @@ Usage:
 	fm gen      [-u url] [-p port] [-prefix path] [-f] [-n] [-q] [dir]
 	fm chapters [-t title] [-i cover] [-l list] [-p out.pl] [-f] [-n] [-q] <audio|dir> [tracklist]
 	fm init     [-f] [-n] [-q] [dir]
-	fm hear     [-m model] [-f] [-n] [-q] [dir|audio...]
 
 There is no database and nothing to register. A podcast is a directory:
 
@@ -30,7 +29,6 @@ optional and found by its name:
 
 	gta3/                    the show
 	  fm.conf                its settings
-	  fm.hear                the episodes to transcribe
 	  cover.jpg              its art (or cover.png)
 	  Chatterbox_FM.mp3      an episode
 	  Chatterbox_FM.pl       its title, description and chapters
@@ -118,38 +116,40 @@ keeps its tags, its cover and its date: a feed dates an episode by its file,
 and new chapters do not make an episode new. -p writes the tracklist as a .pl
 too, which is how a description pasted from a video ends up in a feed.
 
-# Templates to fill in
+# A template to fill in
 
 	fm init .
 
-init writes two files into each show for editing by hand, both entirely
-commented out, so they change nothing until a line is uncommented: fm.conf
-with every setting at the value in use, and fm.hear with every episode, its
-title and its length. An fm.conf that exists is left alone. An fm.hear that
-exists only grows, by the episodes it does not mention yet, so running init
-again after adding episodes keeps what was marked.
+init writes an fm.conf into each show for editing by hand, entirely
+commented out at the values in use, so it changes nothing until a line is
+uncommented. One that exists is left alone.
 
 # Transcripts
 
-	fm hear .                                        # what fm.hear marks
-	fm hear radio/talk/K_Chat.mp3                    # this one, marked or not
+fm shows the transcript it finds beside an episode and makes none itself:
+"ai hear" (github.com/assanoff/cmd/ai) does, and fm never loads a model. One
+list for the whole library names the episodes worth it, each path relative
+to the list, with # to leave one out and a note beside it:
 
-hear transcribes episodes into <episode>.srt beside their audio, which serve
-then shows along with the player and announces in the feed. A directory
-gives the episodes its shows' fm.hear files mark, one per line, with * and
-other patterns allowed; a file named on the command line goes whatever the
-list says. An episode that has its .srt or .vtt is skipped.
+	# radio/hear.list
+	gta3/Chatterbox_FM.mp3       # talk radio, an hour
+	# vicecity/Flash_FM.mp3      # music, nothing to read
 
-The work is done by "ai hear", started once per episode: fm never loads a
-model itself. The transcript takes its name only once it is complete, so an
-interrupted run leaves nothing that looks finished. A show whose fm.conf
-sets LANGUAGE tells the recogniser what is spoken; otherwise it guesses.
+	ai hear --files-from radio/hear.list
+
+An episode that has its transcript is skipped, so the same list is run again
+as it grows. serve then plays the transcript along with the audio and
+announces it in the feed.
 
 # Doing things twice
 
 Every command that writes is idempotent: what is already there and up to
-date is left alone and said so. -f (-force) does it anyway, and -n (-dry,
--dry-run) says what would be done and changes nothing.
+date is left alone and said so. -f (-force) does it anyway, and -n
+(-dry-run) says what would be done and changes nothing.
+
+Flags come before the operands: "fm serve . -p 8080" is refused rather than
+read as a second directory named -p. After -- every argument is an operand,
+for a file whose name starts with a dash.
 
 # Settings
 
@@ -169,7 +169,6 @@ PORT (3224), PREFIX (/radio) and BASE_URL belong in ~/.config/fm/config.
 
 # Dependencies
 
-None to serve. seek for the search box, ffmpeg and ffprobe for chapters, and
-ai (github.com/assanoff/cmd/ai) for hear.
+None to serve. seek for the search box, ffmpeg and ffprobe for chapters.
 */
 package main

@@ -11,23 +11,20 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 
-	"github.com/assanoff/cmd/fm/internal/feed"
 	"github.com/assanoff/cmd/fm/internal/library"
 )
 
 func initCommand() *command {
 	fs := flag.NewFlagSet("init", flag.ContinueOnError)
 	var sw switches
-	sw.register(fs, "write both files from scratch, discarding what was changed in them")
+	sw.register(fs, "write fm.conf from scratch, discarding what was changed in it")
 	return &command{
 		name:  "init",
 		usage: "init [-f] [-n] [-q] [dir]",
-		short: "Write fm.conf and fm.hear templates into each show, to fill in by hand",
+		short: "Write an fm.conf template into each show, to fill in by hand",
 		flags: fs,
 		run: func(_ context.Context, args []string) error {
 			if len(args) > 1 {
@@ -63,33 +60,14 @@ func initCommand() *command {
 	}
 }
 
-// initShow gives a show its two hand-edited files. An fm.conf that exists is
-// never touched without -f: it is the user's. An fm.hear that exists only
-// grows, by the episodes it does not mention yet, so its marks survive.
+// initShow gives a show its hand-edited fm.conf. One that exists is never
+// touched without -f: it is the user's.
+//
+// Which episodes to transcribe used to be marked here too, in an fm.hear per
+// show that fm hear read. ai hear --files-from reads one list for a whole
+// library, radio/hear.list, which does the same with no command of fm's.
 func initShow(s *library.Show, sw *switches) error {
-	conf := filepath.Join(s.Dir, library.ShowConfig)
-	if err := writeNew(conf, configTemplate(s), sw); err != nil {
-		return err
-	}
-
-	list := filepath.Join(s.Dir, library.HearList)
-	old, err := os.ReadFile(list)
-	if errors.Is(err, fs.ErrNotExist) || sw.force {
-		return writeNew(list, hearTemplate(s), sw)
-	}
-	if err != nil {
-		return err
-	}
-	missing := s.Unlisted(string(old))
-	if len(missing) == 0 {
-		sw.say("%s: lists every episode", list)
-		return nil
-	}
-	if len(old) > 0 && !bytes.HasSuffix(old, []byte("\n")) {
-		old = append(old, '\n')
-	}
-	sw.say("%s: adding %s", list, feed.Count(len(missing), "new episode"))
-	return put(list, append(old, hearLines(missing)...), sw)
+	return writeNew(filepath.Join(s.Dir, library.ShowConfig), configTemplate(s), sw)
 }
 
 // writeNew writes a template unless the file is there already.
@@ -137,49 +115,11 @@ func configTemplate(s *library.Show) []byte {
 		fmt.Fprintf(&b, "# %s=%s\n", kv[0], kv[1])
 	}
 	fmt.Fprintf(&b, `
-# The language of the feed. Set here, it also tells fm hear what is spoken,
-# which beats letting the recogniser guess from the first seconds.
+# The language of the feed.
 # LANGUAGE=%s
 
 # The order of the episodes: newest (by the date of the file), oldest or name.
 # ORDER=%s
 `, st.Language, cmp.Or(st.Order, "newest"))
-	return b.Bytes()
-}
-
-// hearTemplate is an fm.hear listing every episode, each commented out, so
-// it marks nothing until some are uncommented.
-func hearTemplate(s *library.Show) []byte {
-	var b bytes.Buffer
-	b.WriteString(`# The episodes "fm hear" transcribes, each into <episode>.srt beside its
-# audio: remove the # in front of those wanted. A line may also be a
-# pattern: * for every episode, WCTR* for those whose names start so.
-# An episode that has its .srt is skipped; fm hear -f does it again.
-# fm init adds new episodes to this list and keeps what is marked.
-
-`)
-	b.Write(hearLines(s.Episodes))
-	return b.Bytes()
-}
-
-// hearLines lists episodes, commented out, by name, each with its title and
-// length to decide by: the length is what transcribing it costs.
-func hearLines(eps []*library.Episode) []byte {
-	eps = slices.Clone(eps)
-	slices.SortFunc(eps, func(a, b *library.Episode) int {
-		return cmp.Compare(a.Base, b.Base)
-	})
-	width := 0
-	for _, e := range eps {
-		width = max(width, len(e.Base))
-	}
-	var b bytes.Buffer
-	for _, e := range eps {
-		note := feed.Clock(e.Duration)
-		if e.Title != e.Base {
-			note = e.Title + ", " + note
-		}
-		fmt.Fprintf(&b, "# %-*s  # %s\n", width, e.Base, note)
-	}
 	return b.Bytes()
 }

@@ -272,7 +272,8 @@ itself has none. `go doc github.com/assanoff/cmd/seek` has the shapes.
 
 `fm` makes, publishes and plays podcasts from plain directories of audio. It
 has no Go dependencies and loads no model: serving takes nothing, writing
-chapters takes ffmpeg, transcribing takes [ai](#ai).
+chapters takes ffmpeg, and the transcripts it shows come from
+[ai](#ai) (`ai hear --files-from radio/hear.list`).
 
 ```sh
 go install github.com/assanoff/cmd/fm@latest
@@ -280,8 +281,7 @@ go install github.com/assanoff/cmd/fm@latest
 cd ~/Music/gta/radio
 fm serve .              # feeds for the phone, pages for the browser
 fm chapters ./mixes     # each file's .pl into the file, as real chapters
-fm init .               # fm.conf and fm.hear templates in every show
-fm hear .               # the episodes fm.hear marks, into .srt via ai hear
+fm init .               # an fm.conf template in every show
 fm gen .                # the feeds written to disk, to host without fm
 ```
 
@@ -303,7 +303,8 @@ the same, so subscriptions made to it carry on without a single episode
 downloaded twice.
 
 Every command that writes is idempotent: what is there and up to date is
-left alone, `-f` does it anyway and `-n` says what would be done. `fm -h` and
+left alone, `-f` does it anyway and `-n` says what would be done. Flags go
+before the operands. `fm -h` and
 `go doc github.com/assanoff/cmd/fm@latest` have the rest.
 
 It replaces `radio` and `chapters`, which wrote the same tracklist into a

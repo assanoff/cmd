@@ -6,9 +6,12 @@ package main
 
 import (
 	"bytes"
+	"errors"
+	"flag"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -152,6 +155,38 @@ func TestListenAddr(t *testing.T) {
 	} {
 		if got := listenAddr(c.addr, "3224"); got != c.want {
 			t.Errorf("listenAddr(%q) = %q, want %q", c.addr, got, c.want)
+		}
+	}
+}
+
+// A flag after an operand is the caller's mistake, not a file named -n; after
+// "--" it is a name like any other, and "-" alone is standard input.
+func TestOperands(t *testing.T) {
+	for _, c := range []struct {
+		args []string
+		want []string
+		bad  bool
+	}{
+		{args: []string{"-f", "."}, want: []string{"."}},
+		{args: nil, want: nil},
+		{args: []string{".", "-f"}, bad: true},
+		{args: []string{".", "radio", "--dry-run"}, bad: true},
+		{args: []string{"--", "-odd.mp3"}, want: []string{"-odd.mp3"}},
+		{args: []string{"-f", "--", ".", "-n"}, want: []string{".", "-n"}},
+		{args: []string{"set.mp3", "-"}, want: []string{"set.mp3", "-"}},
+	} {
+		fs := flag.NewFlagSet("t", flag.ContinueOnError)
+		var sw switches
+		sw.register(fs, "redo")
+		if err := fs.Parse(c.args); err != nil {
+			t.Fatal(err)
+		}
+		got, err := operands(fs, c.args)
+		switch {
+		case c.bad && !errors.As(err, new(usageError)):
+			t.Errorf("%q: %v, want a usage error", c.args, err)
+		case !c.bad && (err != nil || !slices.Equal(got, c.want)):
+			t.Errorf("%q: %q, %v; want %q", c.args, got, err, c.want)
 		}
 	}
 }

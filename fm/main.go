@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/signal"
 	"runtime/debug"
+	"strings"
 	"syscall"
 	"text/tabwriter"
 )
@@ -42,7 +43,6 @@ func init() {
 		genCommand(),
 		chaptersCommand(),
 		initCommand(),
-		hearCommand(),
 	}
 }
 
@@ -96,14 +96,39 @@ func main() {
 	if err := cmd.flags.Parse(args[1:]); err != nil {
 		os.Exit(exitUsage)
 	}
+	rest, err := operands(cmd.flags, args[1:])
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "fm %s: %v\n", cmd.name, err)
+		cmd.flags.Usage()
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	if err := cmd.run(ctx, cmd.flags.Args()); err != nil {
+	if err := cmd.run(ctx, rest); err != nil {
 		log.Print(err)
 		os.Exit(exitCode(err))
 	}
+}
+
+// operands returns what follows the flags of args, which fs has parsed.
+//
+// The flag package stops at the first operand, as POSIX has it, and takes
+// anything after it for another operand: "fm serve . -p 8080" would look for
+// a second directory named -p. A flag after an operand is reported as the
+// mistake it is instead. After "--" anything goes, for a name that starts
+// with a dash.
+func operands(fs *flag.FlagSet, args []string) ([]string, error) {
+	rest := fs.Args()
+	if n := len(args) - len(rest); n > 0 && args[n-1] == "--" {
+		return rest, nil
+	}
+	for _, a := range rest {
+		if len(a) > 1 && strings.HasPrefix(a, "-") {
+			return nil, usagef("%s comes after an operand; flags go first", a)
+		}
+	}
+	return rest, nil
 }
 
 func lookup(name string) *command {
@@ -132,9 +157,9 @@ func exitCode(err error) int {
 	return exitError
 }
 
-// switches are the two flags every command that writes has: -f to do the
-// work again although its result is there, and -n to say what would be
-// done without doing it. Each has the long spellings people reach for.
+// switches are the flags every command that writes has: -f to do the work
+// again although its result is there, -n to say what would be done without
+// doing it, each with one long name, and -q to report only errors.
 type switches struct {
 	force, dry, quiet bool
 }
@@ -144,7 +169,6 @@ func (s *switches) register(fs *flag.FlagSet, force string) {
 	fs.BoolVar(&s.force, "force", false, "same as -f")
 	fs.BoolVar(&s.dry, "n", false, "say what would be done, change nothing")
 	fs.BoolVar(&s.dry, "dry-run", false, "same as -n")
-	fs.BoolVar(&s.dry, "dry", false, "same as -n")
 	fs.BoolVar(&s.quiet, "q", false, "report nothing but errors")
 }
 

@@ -321,8 +321,7 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 func servable(name string) bool {
 	return name != "" && !strings.HasPrefix(name, ".") &&
 		!strings.ContainsAny(name, `/\:`) && filepath.Base(name) == name &&
-		!strings.EqualFold(name, library.ShowConfig) &&
-		!strings.EqualFold(name, library.HearList)
+		!strings.EqualFold(name, library.ShowConfig)
 }
 
 // contentType names what Go's tables get wrong or do not know: a client

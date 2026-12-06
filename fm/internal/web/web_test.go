@@ -36,7 +36,6 @@ func server(t *testing.T, set ...func(*Options)) (*Server, string) {
 		"vc/cover.jpg":       "jpg",
 		"vc/.secret":         "x",
 		"vc/fm.conf":         "EMAIL=me@example.com\n",
-		"vc/fm.hear":         "Wild Style\n",
 		"secret.txt":         "outside every show",
 		"vc/Wild Style.json": "{}",
 	}
@@ -145,7 +144,6 @@ func TestFiles(t *testing.T) {
 	for _, path := range []string{
 		"/radio/vc/.secret",
 		"/radio/vc/fm.conf",
-		"/radio/vc/FM.HEAR",
 		"/radio/vc/..%2Fsecret.txt",
 		"/radio/vc/..%5Csecret.txt",
 		"/radio/vc/missing.mp3",
