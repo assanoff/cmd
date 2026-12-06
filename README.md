@@ -540,3 +540,8 @@ make check              # all commands
 make test MOD=fm     # just this one
 make help               # the rest
 ```
+
+`make eval SEEK_EVAL=~/Music/gta/radio` measures `seek`'s search on a real
+archive: the queries of `seek/testdata/eval.txt`, each with what a passage
+answering it says, against an index of that archive. It is what a change to
+the search is judged by, so it runs before and after one, and no gate runs it.

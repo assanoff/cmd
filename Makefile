@@ -107,6 +107,13 @@ fmt-check: ## Fail if any file is unformatted (CI gate)
 .PHONY: check
 check: fmt-check vet lint test ## Everything a release must pass
 
+# eval needs an index over a real archive and ai embed, so no gate runs it:
+# it is what a change to seek's search is measured with, before and after.
+.PHONY: eval
+eval: ## Measure seek's search on an archive: make eval SEEK_EVAL=~/Music/gta/radio
+	@if [ -z "$(SEEK_EVAL)" ]; then 		echo "make eval SEEK_EVAL=<a directory under a seek index>" >&2; exit 2; fi
+	@cd seek && SEEK_EVAL="$(SEEK_EVAL)" $(GO) test -tags eval -run '^TestEval$$' -count=1 -v .
+
 .PHONY: tools
 tools: ## Install the dev tools (golangci-lint, gofumpt, tparse)
 	$(GO) install $(GOLANGCI)

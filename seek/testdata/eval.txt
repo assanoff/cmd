@@ -1,0 +1,58 @@
+# What seek's search is measured with: a query, a tab, and a regular
+# expression that the text of a passage answering it matches, case aside. A
+# query with no expression asks about something the archive does not hold,
+# and the less shown for it the better.
+#
+# The archive is the GTA radio stations (~/Music/gta/radio): the expressions
+# name what a station says, and the transcripts stay out of this repository.
+# See TestEval in eval_test.go for how to run it.
+#
+# Measured on 2026-12-06, 10 transcripts, 12.5 hours (seek 0.1.1, ai 0.8):
+#   all      first 27/36  answered 28/36  answers 52  precision 0.48
+#            misses/q 1.6  shown for nothing/q 1.4
+#   english  first 23/29  answered 24/29  answers 48  precision 0.51
+#   russian  first 4/7    answered 4/7    answers 4   precision 0.27
+
+Fernando's New Beginnings	new beginning
+Pogo the Monkey	pogo
+Petstuffers	pet ?stuff|taxiderm
+Rusty Brown's ring donuts	rusty brown
+Salivex	saliv
+Pit Bomb deodorant	armpit|pit ?b[ao]
+Musty Pines	musty pine
+Knife After Dark	knife after dark|deranged killer
+Liberty City Survivor	city survivor|paroled
+Donald Love	donald love
+congressman Alex Shrub	shr[uoa][bv]
+pledge drive	pledge|donat|become a member
+a politician who promised to cut taxes to zero	taxes to zero|tax breaks|reduce taxes|cut taxes|lower taxes
+a caller asks how to beat up ten guys at once	beat up ten|ten guys
+dog food ad where a man can't let go of his dead dog	pet ?stuff|taxiderm
+homeschooling because high school is a cult	homeschool
+a woman left her husband and baby to live in a commune	husband and baby
+a machine that makes music better than a band	make music better|synthesizer|science of music|pressing a button
+parents who don't let their kids watch slasher movies	slasher
+young people don't respect veterans	veteran
+a curfew so nobody is on the streets at night	curfew
+the public radio station is running out of money	give us (some )?money|donat|pledge|keep us on the air|we need your money
+a three step program that changed my life and my income	three.step
+there will be robots in the future	robot
+a puppy shipped to your door in a box	puppy|kitten|pets overnight|bundles of love
+политик обещал снизить налоги до нуля	taxes to zero|tax breaks|reduce taxes|cut taxes|lower taxes
+реклама корма для собак	pet ?stuff|taxiderm
+как научиться драться с десятью противниками	beat up ten|ten guys
+отправить стариков в дом престарелых	musty pine
+роботы будущего	robot
+сбор пожертвований для радиостанции	give us (some )?money|donat|pledge|keep us on the air|we need your money
+реалити-шоу с вооружёнными заключёнными	city survivor|paroled
+Домбай
+рецепт борща
+quantum computing and qubits
+the stock market crash of 2008
+чемпионат мира по футболу
+how to install Linux on a laptop
+climbing Mount Everest
+Petstuffers and Salivex	pet ?stuff|taxiderm|saliv
+robots and martial arts	robot|kung fu|martial|karate|judo
+Lazlow	laz?s?lo|lazlow
+possum	possum
