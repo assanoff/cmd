@@ -8,6 +8,10 @@ beside its source under the same name.
 
 Usage:
 
+	media audio    [-o file | -d dir] [-r] [-j n] [-f] [-n] [-q] <video|dir>...
+	media trim     [-o file | -d dir | -i] [--suffix text] [--threshold dB] [--min seconds]
+	               [-r] [-j n] [-f] [-n] [-q] <audio|dir>...
+	media cover    [-o file] [--size pixels] [--at time] [-f] [-n] [-q] <picture|video|url>
 	media chapters [--title text] [--cover image] [--pl out.pl] [-f] [-n] [-q] <audio|dir> [tracklist|-]
 
 It is one of the tools of github.com/assanoff/cmd: it knows files and
@@ -15,7 +19,60 @@ nothing of what they are for. fm makes podcasts of what it leaves, and
 reads the same .pl descriptor.
 
 Standard output carries the paths written, one per line, for the next
-program to read; progress and errors go to standard error.
+program to read; progress and errors go to standard error. A result is
+written beside its destination and renamed into place, so it appears whole
+or not at all.
+
+# Sound out of a video
+
+	media audio lecture.mkv                  # lecture.mp3 beside it
+	media audio -r -d ~/audio ~/courses      # every video below, into ~/audio
+
+audio writes the sound of each video as an MP3, VBR quality 2: about 190
+kbit/s, as good as the sound of a video gets. A directory gives the videos
+directly in it, and all of those below it with -r. -d puts the results below
+another directory, laid out as their sources are.
+
+# Silence off the start
+
+	media trim -n ./tracks                   # what would be cut, and how much
+	media trim ./tracks                      # track-trim.mp3 beside each that has some
+	media trim -d ./trimmed ./tracks         # every track, cut or not, into ./trimmed
+	media trim -i ./tracks                   # in place, the originals kept as .bkp
+
+trim cuts off the silence a file opens with: anything quieter than
+--threshold (-40dB) for at least --min (half a second). Only the silence
+that opens the file: a pause further on is part of the recording, and
+cutting from there would throw the opening away. The cut is a stream copy,
+so what is left is bit-identical, and it lands on the frame boundary nearest
+the point, some 26 ms apart in an MP3.
+
+Beside its source a result is written only for a file that had something to
+cut. Into -o or -d every file goes, cut or not, so that whatever reads the
+directory next, a mix for one, finds all of them. -i keeps the first
+original as .bkp, and keeps the file's date: a feed dates an episode by its
+file, and a second of silence less does not make an episode new.
+
+# Cover art
+
+	media cover photo.png                    # photo.jpg, 1400×1400
+	media cover --at 4:10 lecture.mkv        # a frame of the video
+	media cover https://youtu.be/...         # the video's thumbnail, as cover.jpg
+
+Podcast art has to be square: Apple rejects anything else, and players crop
+a picture that is not somewhere unhelpful. A video frame or a thumbnail is
+16:9, so cover scales the picture until its short side fits and takes the
+middle rather than squashing it. --size changes the side, 1400 by default,
+which is what Apple asks for. A cover never takes its source's place:
+photo.jpg gets photo-1400.jpg.
+
+# Many files at once
+
+audio and trim work on several files at a time, -j of them, half the
+machine's threads by default: each ffmpeg keeps one core busy and waits on
+the disk otherwise. The paths they print come out in the order of their
+inputs, whatever order the files finish in, and a file that fails is
+reported while the rest go on.
 
 # Chapters
 
@@ -62,6 +119,7 @@ argument is an operand, for a file whose name starts with a dash.
 
 # Dependencies
 
-ffmpeg and ffprobe.
+ffmpeg and ffprobe. For a URL, yt-dlp, and node for the checks YouTube puts
+its pages behind.
 */
 package main

@@ -43,6 +43,9 @@ type command struct {
 
 func commands() []*command {
 	return []*command{
+		audioCommand(),
+		trimCommand(),
+		coverCommand(),
 		chaptersCommand(),
 	}
 }
@@ -188,6 +191,11 @@ func (s *switches) say(format string, args ...any) {
 	if !s.quiet {
 		_, _ = fmt.Fprintf(stderr, "media: "+format+"\n", args...)
 	}
+}
+
+// warn reports a failure, which -q does not silence.
+func (s *switches) warn(format string, args ...any) {
+	_, _ = fmt.Fprintf(stderr, "media: "+format+"\n", args...)
 }
 
 // count names n things: "1 chapter", "3 chapters".

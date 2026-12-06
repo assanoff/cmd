@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 )
@@ -58,6 +59,23 @@ func (f *flags) stringVar(p *string, short, long, value, def, usage string) {
 	*p = def
 	f.names(option{short: short, long: long, value: value, usage: usage, def: def}, func(n string) {
 		f.fs.StringVar(p, n, def, usage)
+	})
+}
+
+func (f *flags) intVar(p *int, short, long, value string, def int, usage string) {
+	*p = def
+	o := option{short: short, long: long, value: value, usage: usage, def: strconv.Itoa(def)}
+	f.names(o, func(n string) {
+		f.fs.IntVar(p, n, def, usage)
+	})
+}
+
+func (f *flags) floatVar(p *float64, short, long, value string, def float64, usage string) {
+	*p = def
+	def10 := strconv.FormatFloat(def, 'g', -1, 64)
+	o := option{short: short, long: long, value: value, usage: usage, def: def10}
+	f.names(o, func(n string) {
+		f.fs.Float64Var(p, n, def, usage)
 	})
 }
 

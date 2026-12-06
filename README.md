@@ -9,7 +9,7 @@ command never drags in another's dependencies.
 | ------- | ------------ |
 | [ai](ai) | Transcribe, prompt, summarize, translate and search recordings with local models |
 | [seek](seek) | Find where something was said in audio and video, by meaning and by words |
-| [media](media) | Write chapters into audio files; the rest of the ffmpeg and yt-dlp toolchain to come |
+| [media](media) | Take sound out of video, trim silence, square covers, write chapters into audio |
 | [fm](fm) | Make, publish and play podcasts from directories of audio |
 | [go-audit](go-audit) | Run the Go linters and checkers over a module, keep and browse the reports |
 | [dupes](dupes) | Find duplicate files and directories across disks; move the extra copies aside, never delete |
@@ -49,8 +49,8 @@ tools   ai     models               hear · tr · recap · ask · embed · img �
         media  ffmpeg and yt-dlp    fetch · audio · cover · mix · trim · chapters
 ```
 
-`am` and `ai img` are planned, and `media` has only `chapters` so far. `ai
-seek`, which `seek` grew out of, is gone since ai 0.8.
+`am` and `ai img` are planned, and `media` has `audio`, `trim`, `cover` and
+`chapters` so far. `ai seek`, which `seek` grew out of, is gone since ai 0.8.
 
 **Tools** do one thing and do not know who called them. Subcommands share a
 tool when they share state: the models, the index, the ffmpeg and yt-dlp
@@ -90,6 +90,7 @@ means the same thing in every tool and app:
 | `-n, --dry-run` | say what would be done, change nothing |
 | `-f, --force` | do it again although the result is there |
 | `-i, --in-place` | change the input itself instead of writing beside it |
+| `-j, --jobs N` | work on N files at once |
 | `-r, --recursive` | descend into directory arguments |
 | `-o, --output FILE` | write the result to FILE |
 | `-d, --output-dir DIR` | write the results below DIR |
@@ -254,17 +255,25 @@ itself has none. `go doc github.com/assanoff/cmd/seek` has the shapes.
 
 `media` works on audio and video files with ffmpeg and leaves each result
 beside its source. It knows files and nothing of what they are for; `fm`
-makes podcasts of what it leaves. So far it writes chapters. Fetching,
-extracting, trimming, joining and shrinking come next, in place of the shell
-scripts that do them now.
+makes podcasts of what it leaves. Fetching, joining and shrinking come next,
+in place of the shell scripts that do them now.
 
 ```sh
 go install github.com/assanoff/cmd/media@latest
 
+media audio -r ~/courses                               # lecture.mp3 beside each video
+media trim -d ./trimmed ./tracks                       # the silence off their starts
+media cover --at 4:10 lecture.mkv                      # a square frame, lecture.jpg
+media cover https://youtu.be/...                       # a square thumbnail, cover.jpg
 media chapters set.mp3 set.pl                          # a tracklist into the file
 yt-dlp --get-description URL | media chapters set.mp3  # a video's description
-media chapters --pl set.pl set.mp3 notes.txt           # and the .pl fm reads
 ```
+
+`audio` and `trim` work on several files at once, half the machine's threads
+by default (`-j`), and print the paths they write in the order of their
+inputs. `trim` cuts only the silence that opens a file, by stream copy; `-i`
+replaces the files, keeping the originals as `.bkp` and their dates. A cover
+is scaled until its short side fits and its middle taken, never squashed.
 
 A chapter is any line that carries a time, leading or trailing, so a whole
 video description will do; a `.pl` is read by its own stricter rule. The

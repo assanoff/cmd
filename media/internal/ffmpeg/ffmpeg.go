@@ -3,11 +3,14 @@
 // license that can be found in the LICENSE file.
 
 // Package ffmpeg is what media asks of ffmpeg and ffprobe: reading the
-// chapters, title and cover an audio file carries, and writing new ones into
-// it.
+// chapters, title and cover an audio file carries and writing new ones into
+// it, finding the silence a file opens with and cutting it off, taking the
+// sound out of a video, and squaring a picture into a cover.
 //
-// The audio is always stream-copied. Nothing here re-encodes, so whatever is
-// written, the sound stays bit-identical.
+// Writing chapters and cutting stream-copy the audio, so the sound stays
+// bit-identical; only ToMP3 and Square encode anything. Every function that
+// writes takes the path to write as given: putting the result in place, whole
+// or not at all, is the caller's business.
 package ffmpeg
 
 import (

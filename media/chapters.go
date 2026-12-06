@@ -81,7 +81,7 @@ func chaptersDir(dir string, o *chaptersOpts) error {
 		}
 		found = true
 		if err := chaptersFile(path, sidecar, o); err != nil {
-			o.sw.say("%s: %v", e.Name(), err)
+			o.sw.warn("%s: %v", e.Name(), err)
 			failed = true
 		}
 	}
