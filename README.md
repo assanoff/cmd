@@ -317,6 +317,8 @@ cd ~/Music/gta/radio
 fm serve .              # feeds for the phone, pages for the browser
 fm init .               # an fm.conf template in every show
 fm gen .                # the feeds written to disk, to host without fm
+fm add -d talks https://youtu.be/...                         # an episode, .pl and art
+fm add -d sets -mix 'https://youtube.com/playlist?list=...'  # a playlist as one
 ```
 
 A show is a directory — MP3 files, a `.pl` descriptor beside each one with
@@ -326,6 +328,14 @@ register. `fm serve` renders each feed when a client asks for it and keeps it
 until a file of its show changes; the length of an episode comes from its MP3
 headers, so a request costs a directory listing, and a client that has the
 current feed gets "not modified".
+
+`fm add` puts episodes into a show: a video under its title, with its
+description, chapters and art beside it; a playlist as an episode for each
+video, or with `-mix` as one, its tracks kept in `.tracks` and joined with a
+chapter for each. Files from the disk are copied in or made into MP3s. The
+downloading and the converting are [media](#media)'s, run as a program.
+`fm add` prints the command that transcribes what it added, and `-hear` runs
+it.
 
 The pages list the shows, play an episode with a player that keeps going
 while you browse, jump between its chapters and follow its transcript along
