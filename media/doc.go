@@ -8,7 +8,8 @@ beside its source under the same name.
 
 Usage:
 
-	media fetch    [--video] [-l code] [-d dir] [-f] [-n] [-q] <url>... [-- yt-dlp args]
+	media fetch    [--video] [-l code] [-d dir] [--pl] [--cover] [-f] [-n] [-q] <url>...
+	               [-- yt-dlp args]
 	media audio    [-o file | -d dir] [-r] [-j n] [-f] [-n] [-q] <video|dir>...
 	media trim     [-o file | -d dir | -i] [--suffix text] [--threshold dB] [--min seconds]
 	               [-r] [-j n] [-f] [-n] [-q] <audio|dir>...
@@ -34,6 +35,7 @@ or not at all.
 	media fetch --video -l ru https://youtu.be/...      # Title.mp4, dubbed in Russian
 	media fetch -n -d ./tracks URL                      # what is new in a playlist
 	media fetch URL -- --playlist-items 1-3             # the rest goes to yt-dlp
+	media fetch --pl --cover URL                        # and Title.pl, Title.jpg
 
 fetch downloads with yt-dlp the sound of videos, as an MP3 of the quality
 audio writes, at 44.1 kHz so that a playlist's tracks share a format and mix
@@ -53,6 +55,15 @@ What was downloaded is listed in the directory, in .fetched-audio or
 site about the rest; -f fetches all of it again. The paths fetched are printed
 on standard output, and yt-dlp's progress and errors go to standard error.
 After -- the arguments go to yt-dlp as they are.
+
+--pl writes beside each download a .pl of what the site says of it: the
+title, the description with any tracklist taken out of it and the page's
+address put in, and the chapters, the site's own where it has them and read
+off the description where it has not; media chapters then writes them into
+the file. --cover squares the video's picture
+beside it, 1400 pixels a side. A playlist's own go into the directory as
+.playlist.pl and .playlist.jpg, hidden, so that a mix of the directory
+leaves them out and can take its title, description and cover from them.
 
 # Sound out of a video
 

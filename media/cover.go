@@ -16,6 +16,9 @@ import (
 	"github.com/assanoff/cmd/media/internal/ytdlp"
 )
 
+// coverSize is the side of a cover, what Apple asks of podcast art.
+const coverSize = 1400
+
 // pictureExts are the sources taken as a picture rather than a video.
 var pictureExts = []string{".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif", ".tif", ".tiff"}
 
@@ -31,7 +34,7 @@ func coverCommand() *command {
 	var o coverOpts
 	f.stringVar(&o.output, "o", "output", "file", "",
 		"write the cover here (default: beside the source, as .jpg)")
-	f.intVar(&o.size, "", "size", "pixels", 1400, "the side of the square")
+	f.intVar(&o.size, "", "size", "pixels", coverSize, "the side of the square")
 	f.stringVar(&o.at, "", "at", "time", "0:05", "the moment of a video to take")
 	o.sw.register(f, "write the cover although it is there")
 	return &command{

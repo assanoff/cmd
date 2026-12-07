@@ -36,3 +36,13 @@ func TestParseRejectsImpossibleTimes(t *testing.T) {
 		t.Errorf("got %+v", got)
 	}
 }
+
+// The prose of a description stays, paragraphs and all; its tracklist goes.
+func TestProse(t *testing.T) {
+	text := "Recorded live at 21:30.\n\nTracklist:\n0:00 Intro\n1. 04:31 Artist — Track\n" +
+		"Artist - Track 7:45\n\n\nThanks to everyone\nhttps://example.com\n"
+	want := "Recorded live at 21:30.\n\nTracklist:\n\nThanks to everyone\nhttps://example.com"
+	if got := Prose(text); got != want {
+		t.Errorf("Prose:\n%q\nwant\n%q", got, want)
+	}
+}

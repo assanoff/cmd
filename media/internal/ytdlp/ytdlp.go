@@ -12,8 +12,10 @@ package ytdlp
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -64,7 +66,17 @@ type Fetch struct {
 	Lang  string // the language of the audio track to take, where there are several
 	Again bool   // download again what Dir's archive lists as downloaded
 	Extra []string
+
+	// Info has yt-dlp write each video's metadata beside it, NAME.info.json,
+	// and a playlist's into Dir as .playlist.info.json; Thumbnail does the
+	// same with the pictures, as .jpg.
+	Info, Thumbnail bool
 }
+
+// Playlist is the name, without an extension, that a playlist's own
+// metadata and picture get in Dir. Hidden, it stays out of what reads the
+// directory for media.
+const Playlist = ".playlist"
 
 // Archive is the file in which yt-dlp lists what it has downloaded into Dir,
 // and skips it the next time without asking the site. Sound and video keep
@@ -111,10 +123,41 @@ func (f Fetch) Args() []string {
 			"-x", "--audio-format", "mp3", "--audio-quality", "2",
 			"--postprocessor-args", "ExtractAudio:-ar 44100")
 	}
+	if f.Info {
+		args = append(args, "--write-info-json", "-o", "pl_infojson:"+Playlist)
+	}
+	if f.Thumbnail {
+		args = append(args, "--write-thumbnail", "--convert-thumbnails", "jpg",
+			"-o", "pl_thumbnail:"+Playlist)
+	}
 	if f.Again {
 		args = append(args, "--force-overwrites")
 	}
 	return f.urls(args)
+}
+
+// Info is what a video's or a playlist's .info.json says of it.
+type Info struct {
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	URL         string `json:"webpage_url"`
+	Chapters    []struct {
+		Start float64 `json:"start_time"`
+		Title string  `json:"title"`
+	} `json:"chapters"`
+}
+
+// ReadInfo reads the .info.json at path.
+func ReadInfo(path string) (Info, error) {
+	var in Info
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return in, err
+	}
+	if err := json.Unmarshal(b, &in); err != nil {
+		return in, fmt.Errorf("%s: %w", filepath.Base(path), err)
+	}
+	return in, nil
 }
 
 // ListArgs are yt-dlp's arguments to print the name of each file f would

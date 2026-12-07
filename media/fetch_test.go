@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -42,17 +43,40 @@ func fakeYtdlp(log string, args []string) int {
 		fmt.Println("001. First")
 		return 0
 	}
-	path, err := filepath.Abs(filepath.Join(args[slices.Index(args, "-P")+1], "001. First.mp3"))
+	dir := args[slices.Index(args, "-P")+1]
+	path, err := filepath.Abs(filepath.Join(dir, "001. First.mp3"))
 	if err != nil || os.WriteFile(path, nil, 0o644) != nil {
 		return 9
+	}
+	if slices.Contains(args, "--write-info-json") {
+		for name, body := range fakeInfo {
+			if os.WriteFile(filepath.Join(dir, name+".info.json"), []byte(body), 0o644) != nil {
+				return 9
+			}
+		}
+	}
+	if thumb := os.Getenv("MEDIA_FAKE_THUMB"); slices.Contains(args, "--write-thumbnail") {
+		b, err := os.ReadFile(thumb)
+		if err != nil || os.WriteFile(filepath.Join(dir, "001. First.jpg"), b, 0o644) != nil {
+			return 9
+		}
 	}
 	fmt.Println(path)
 	return 0
 }
 
-// fakeYtdlpOnPath puts the stand-in first and alone on PATH and returns the
-// file it logs its arguments to.
-func fakeYtdlpOnPath(t *testing.T) string {
+// fakeInfo is what the stand-in writes for --write-info-json: a video whose
+// chapters are only in its description, and the playlist it is in.
+var fakeInfo = map[string]string{
+	"001. First": `{"title": "First", "webpage_url": "https://example.com/v",
+		"description": "Live at the club.\n0:00 Intro\n1:30 Second song\nThanks"}`,
+	".playlist": `{"title": "The List", "description": "", "webpage_url": "https://example.com/p"}`,
+}
+
+// fakeYtdlpOnPath puts the stand-in first and alone on PATH, but for the
+// directories of the programs named in keep, and returns the file it logs its
+// arguments to.
+func fakeYtdlpOnPath(t *testing.T, keep ...string) string {
 	t.Helper()
 	self, err := os.Executable()
 	if err != nil {
@@ -78,9 +102,15 @@ func fakeYtdlpOnPath(t *testing.T) string {
 	if err := out.Close(); err != nil {
 		t.Fatal(err)
 	}
+	path := []string{bin}
+	for _, name := range keep {
+		if p, err := exec.LookPath(name); err == nil {
+			path = append(path, filepath.Dir(p))
+		}
+	}
 	log := filepath.Join(t.TempDir(), "args")
 	t.Setenv("MEDIA_FAKE_YTDLP", log)
-	t.Setenv("PATH", bin)
+	t.Setenv("PATH", strings.Join(path, string(os.PathListSeparator)))
 	return log
 }
 
@@ -117,6 +147,60 @@ func TestFetch(t *testing.T) {
 	code, _, errs = capture(t, "fetch", "-q", "-d", dir, "https://example.com/v", "--", "--fail")
 	if code != exitError || !strings.Contains(errs, "This video is unavailable") {
 		t.Errorf("a failure: exit %d: %s", code, errs)
+	}
+}
+
+// --pl makes yt-dlp's metadata into a .pl beside each download and the
+// playlist's into .playlist.pl; --cover squares the picture beside it.
+func TestFetchSidecars(t *testing.T) {
+	needFFmpeg(t)
+	thumb := filepath.Join(t.TempDir(), "thumb.jpg")
+	makeFile(t, thumb, "-f", "lavfi", "-i", "color=c=red:s=320x180", "-frames:v", "1")
+	fakeYtdlpOnPath(t, "ffmpeg", "ffprobe")
+	t.Setenv("MEDIA_FAKE_THUMB", thumb)
+	dir := t.TempDir()
+	if code, _, errs := capture(t, "fetch", "-q", "--pl", "--cover", "-d", dir,
+		"https://example.com/p"); code != 0 {
+		t.Fatalf("exit %d: %s", code, errs)
+	}
+	want := "First\n\nLive at the club.\nThanks\n\nhttps://example.com/v\n\n" +
+		"1. 0:00:00 Intro\n2. 0:01:30 Second song\n"
+	if got := string(read(t, filepath.Join(dir, "001. First.pl"))); got != want {
+		t.Errorf("001. First.pl:\n%s\nwant\n%s", got, want)
+	}
+	got := string(read(t, filepath.Join(dir, ".playlist.pl")))
+	if !strings.HasPrefix(got, "The List\n") || !strings.Contains(got, "https://example.com/p") {
+		t.Errorf(".playlist.pl: %q", got)
+	}
+	if exists(filepath.Join(dir, "001. First.info.json")) {
+		t.Error("the .info.json was left behind")
+	}
+	if w, h := size(t, filepath.Join(dir, "001. First.jpg")); w != coverSize || h != coverSize {
+		t.Errorf("the cover is %dx%d", w, h)
+	}
+}
+
+// The site's own chapters win over a tracklist in the description, which is
+// taken out of it all the same; an address the description has already is
+// not added again.
+func TestWritePL(t *testing.T) {
+	stem := filepath.Join(t.TempDir(), "set")
+	info := `{"title": "Set", "webpage_url": "https://example.com/v",
+		"description": "At https://example.com/v\n0:00 Wrong\n1:00 Wrong too",
+		"chapters": [{"start_time": 0, "title": "A"}, {"start_time": 65.5, "title": "B"}]}`
+	if err := os.WriteFile(stem+".info.json", []byte(info), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := writePL(stem); err != nil {
+		t.Fatal(err)
+	}
+	want := "Set\n\nAt https://example.com/v\n\n1. 0:00:00 A\n2. 0:01:05 B\n"
+	if got := string(read(t, stem+".pl")); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+	// No metadata, no .pl and no error.
+	if err := writePL(filepath.Join(t.TempDir(), "none")); err != nil {
+		t.Error(err)
 	}
 }
 

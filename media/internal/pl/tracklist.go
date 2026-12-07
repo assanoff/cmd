@@ -24,27 +24,48 @@ var (
 func Parse(text string) []Chapter {
 	var out []Chapter
 	for line := range strings.Lines(clean(text)) {
-		line = strings.TrimSpace(line)
-		if line == "" {
-			continue
-		}
-		if ch, ok := plLine(line); ok {
+		if ch, ok := track(strings.TrimSpace(line)); ok {
 			out = append(out, ch)
-			continue
-		}
-		bare := indexPrefix.ReplaceAllString(line, "")
-		m := trailing.FindStringSubmatchIndex(bare)
-		if m == nil {
-			continue
-		}
-		start, ok := seconds(bare[m[2]:m[3]])
-		if !ok {
-			continue
-		}
-		title, url := splitLink(bare[:m[0]])
-		if title = cleanTitle(title); title != "" {
-			out = append(out, Chapter{Start: start, Title: title, URL: url})
 		}
 	}
 	return out
+}
+
+// Prose is text without the lines Parse takes: the description a video's
+// tracklist sits in, for a .pl that lists the chapters apart from it. Left
+// in, a line that opens with a time would be read back as the first chapter,
+// and end the description there.
+func Prose(text string) string {
+	var keep []string
+	for line := range strings.Lines(clean(text)) {
+		line = strings.TrimSpace(line)
+		if _, ok := track(line); !ok {
+			keep = append(keep, line)
+		}
+	}
+	return paragraphs(keep)
+}
+
+// track reads one line of free text as a track, if it is one.
+func track(line string) (Chapter, bool) {
+	if line == "" {
+		return Chapter{}, false
+	}
+	if ch, ok := plLine(line); ok {
+		return ch, true
+	}
+	bare := indexPrefix.ReplaceAllString(line, "")
+	m := trailing.FindStringSubmatchIndex(bare)
+	if m == nil {
+		return Chapter{}, false
+	}
+	start, ok := seconds(bare[m[2]:m[3]])
+	if !ok {
+		return Chapter{}, false
+	}
+	title, url := splitLink(bare[:m[0]])
+	if title = cleanTitle(title); title == "" {
+		return Chapter{}, false
+	}
+	return Chapter{Start: start, Title: title, URL: url}, true
 }

@@ -43,6 +43,23 @@ func TestFetchArgs(t *testing.T) {
 			[]string{"--force-overwrites"},
 			[]string{"--download-archive"},
 		},
+		// The metadata and the picture beside each video, a playlist's own
+		// under one hidden name.
+		{
+			"info and thumbnail",
+			Fetch{URLs: []string{"u"}, Dir: "d", Info: true, Thumbnail: true},
+			[]string{
+				"--write-info-json -o pl_infojson:.playlist",
+				"--write-thumbnail --convert-thumbnails jpg -o pl_thumbnail:.playlist",
+			},
+			nil,
+		},
+		{
+			"neither",
+			Fetch{URLs: []string{"u"}, Dir: "d"},
+			nil,
+			[]string{"--write-info-json", "--write-thumbnail"},
+		},
 	} {
 		args := c.f.Args()
 		line := strings.Join(args, " ")

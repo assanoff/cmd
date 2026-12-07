@@ -46,7 +46,7 @@ apps    fm     podcasts             serve · gen · init · add
         ────────── contracts: files beside the media, formats, flags ──────────
 tools   ai     models               hear · tr · recap · ask · embed · img · stack
         seek   the index            index · find · ls · rm · serve
-        media  ffmpeg and yt-dlp    fetch · audio · cover · mix · trim · chapters
+        media  ffmpeg and yt-dlp    fetch · audio · cover · mix · trim · chapters · shrink
 ```
 
 `am` and `ai img` are planned. `media` has `fetch`, `audio`, `trim`, `cover`,
@@ -262,6 +262,7 @@ go install github.com/assanoff/cmd/media@latest
 
 media fetch -d ./tracks 'https://youtube.com/playlist?list=...'  # 007. Title.mp3 each
 media fetch --video -l ru https://youtu.be/...         # the video, dubbed in Russian
+media fetch --pl --cover https://youtu.be/...          # and Title.pl, Title.jpg beside it
 media audio -r ~/courses                               # lecture.mp3 beside each video
 media trim -d ./trimmed ./tracks                       # the silence off their starts
 media cover --at 4:10 lecture.mkv                      # a square frame, lecture.jpg
@@ -275,7 +276,9 @@ yt-dlp --get-description URL | media chapters set.mp3  # a video's description
 `fetch` downloads through yt-dlp: the sound as MP3 at 44.1 kHz, which `mix`
 joins without encoding again, or with `--video` an MP4 in H.264 and AAC. A
 second run fetches only what is new, and everything after `--` goes to
-yt-dlp. `audio` and `trim` work on several files at once, half the machine's threads
+yt-dlp. `--pl` and `--cover` write beside each file a `.pl` of its title,
+description and chapters and a square cover from its picture; a playlist's
+own go into `.playlist.pl` and `.playlist.jpg`. `audio` and `trim` work on several files at once, half the machine's threads
 by default (`-j`), and print the paths they write in the order of their
 inputs. `trim` cuts only the silence that opens a file, by stream copy; `-i`
 replaces the files, keeping the originals as `.bkp` and their dates. A cover
