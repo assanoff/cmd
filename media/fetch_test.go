@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // TestMain lets the test binary stand in for yt-dlp: copied as yt-dlp into
@@ -57,9 +58,19 @@ func fakeYtdlp(log string, args []string) int {
 	}
 	if thumb := os.Getenv("MEDIA_FAKE_THUMB"); slices.Contains(args, "--write-thumbnail") {
 		b, err := os.ReadFile(thumb)
-		if err != nil || os.WriteFile(filepath.Join(dir, "001. First.jpg"), b, 0o644) != nil {
+		if err != nil {
 			return 9
 		}
+		for _, name := range []string{"001. First.jpg", ".playlist-picture.jpg"} {
+			if os.WriteFile(filepath.Join(dir, name), b, 0o644) != nil {
+				return 9
+			}
+		}
+	}
+	// The progress, as yt-dlp writes it under --print: on standard output,
+	// each update after a carriage return.
+	if slices.Contains(args, "--progress") {
+		fmt.Print("\r[download]  50.0% of 1.00KiB\r[download] 100% of 1.00KiB in 00:00:00   \n")
 	}
 	fmt.Println(path)
 	return 0
@@ -136,6 +147,13 @@ func TestFetch(t *testing.T) {
 		}
 	}
 
+	// The progress yt-dlp writes on standard output goes to standard error.
+	code, out, errs = capture(t, "fetch", "-d", dir, "https://example.com/v")
+	if want := filepath.Join(dir, "001. First.mp3") + "\n"; code != 0 || out != want ||
+		!strings.Contains(errs, "\r[download] 100% of 1.00KiB") {
+		t.Errorf("with progress: exit %d, printed %q: %q", code, out, errs)
+	}
+
 	// -n lists what would be fetched and prints no path.
 	code, out, errs = capture(t, "fetch", "-n", "--video", "-d", dir, "https://example.com/p")
 	if code != 0 || out != "" ||
@@ -175,8 +193,31 @@ func TestFetchSidecars(t *testing.T) {
 	if exists(filepath.Join(dir, "001. First.info.json")) {
 		t.Error("the .info.json was left behind")
 	}
-	if w, h := size(t, filepath.Join(dir, "001. First.jpg")); w != coverSize || h != coverSize {
-		t.Errorf("the cover is %dx%d", w, h)
+	for _, f := range []string{"001. First.jpg", ".playlist.jpg"} {
+		if w, h := size(t, filepath.Join(dir, f)); w != coverSize || h != coverSize {
+			t.Errorf("%s is %dx%d", f, w, h)
+		}
+	}
+	if exists(filepath.Join(dir, ".playlist-picture.jpg")) {
+		t.Error("the playlist's picture was left behind")
+	}
+
+	// yt-dlp fetches the playlist's picture again, and its metadata: the
+	// cover and the .pl, which come out the same, keep their dates.
+	old := time.Now().Add(-time.Hour).Truncate(time.Second)
+	for _, f := range []string{".playlist.jpg", ".playlist.pl"} {
+		if err := os.Chtimes(filepath.Join(dir, f), old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if code, _, errs := capture(t, "fetch", "-q", "--pl", "--cover", "-d", dir,
+		"https://example.com/p"); code != 0 {
+		t.Fatalf("again: exit %d: %s", code, errs)
+	}
+	for _, f := range []string{".playlist.jpg", ".playlist.pl"} {
+		if info, err := os.Stat(filepath.Join(dir, f)); err != nil || !info.ModTime().Equal(old) {
+			t.Errorf("%s was written again (%v)", f, err)
+		}
 	}
 }
 

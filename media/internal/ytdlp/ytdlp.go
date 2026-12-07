@@ -69,14 +69,19 @@ type Fetch struct {
 
 	// Info has yt-dlp write each video's metadata beside it, NAME.info.json,
 	// and a playlist's into Dir as .playlist.info.json; Thumbnail does the
-	// same with the pictures, as .jpg.
+	// same with the pictures, NAME.jpg and .playlist-picture.jpg.
 	Info, Thumbnail bool
 }
 
 // Playlist is the name, without an extension, that a playlist's own
-// metadata and picture get in Dir. Hidden, it stays out of what reads the
-// directory for media.
-const Playlist = ".playlist"
+// metadata gets in Dir, and PlaylistPicture its picture's. Hidden, they stay
+// out of what reads the directory for media. The picture's name is not the
+// metadata's: yt-dlp fetches it on every run, and the name it takes once made
+// a cover would be written over every time.
+const (
+	Playlist        = ".playlist"
+	PlaylistPicture = ".playlist-picture"
+)
 
 // Archive is the file in which yt-dlp lists what it has downloaded into Dir,
 // and skips it the next time without asking the site. Sound and video keep
@@ -128,7 +133,7 @@ func (f Fetch) Args() []string {
 	}
 	if f.Thumbnail {
 		args = append(args, "--write-thumbnail", "--convert-thumbnails", "jpg",
-			"-o", "pl_thumbnail:"+Playlist)
+			"-o", "pl_thumbnail:"+PlaylistPicture)
 	}
 	if f.Again {
 		args = append(args, "--force-overwrites")

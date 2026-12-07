@@ -50,7 +50,7 @@ func TestFetchArgs(t *testing.T) {
 			Fetch{URLs: []string{"u"}, Dir: "d", Info: true, Thumbnail: true},
 			[]string{
 				"--write-info-json -o pl_infojson:.playlist",
-				"--write-thumbnail --convert-thumbnails jpg -o pl_thumbnail:.playlist",
+				"--write-thumbnail --convert-thumbnails jpg -o pl_thumbnail:.playlist-picture",
 			},
 			nil,
 		},
