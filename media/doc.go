@@ -56,6 +56,14 @@ site about the rest; -f fetches all of it again. The paths fetched are printed
 on standard output, and yt-dlp's progress and errors go to standard error.
 After -- the arguments go to yt-dlp as they are.
 
+What fetch downloads is the user's to answer for. YouTube's terms allow a
+download only where YouTube offers one or with permission, and copyright
+decides what a copy may be used for: one served beyond the user's own
+devices is being distributed. fetch gives yt-dlp no account cookies, so it
+downloads as a signed-out browser would and no account is at stake; a site
+that sees too much of it slows or stops the downloads from that address for
+a while, and yt-dlp's --sleep-requests after -- spaces them out.
+
 --pl writes beside each download a .pl of what the site says of it: the
 title, the description with any tracklist taken out of it and the page's
 address put in, and the chapters, the site's own where it has them and read

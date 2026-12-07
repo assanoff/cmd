@@ -278,7 +278,16 @@ joins without encoding again, or with `--video` an MP4 in H.264 and AAC. A
 second run fetches only what is new, and everything after `--` goes to
 yt-dlp. `--pl` and `--cover` write beside each file a `.pl` of its title,
 description and chapters and a square cover from its picture; a playlist's
-own go into `.playlist.pl` and `.playlist.jpg`. `audio` and `trim` work on several files at once, half the machine's threads
+own go into `.playlist.pl` and `.playlist.jpg`.
+
+What `fetch` downloads is yours to answer for. YouTube's terms allow a
+download only where YouTube offers one or with permission, and copyright
+decides what a copy may be used for: one served beyond your own devices is
+being distributed. `media` gives yt-dlp no account cookies, so it downloads
+as a signed-out browser would and no account is at stake; a site that sees
+too much of it slows or stops the downloads from that address for a while.
+
+`audio` and `trim` work on several files at once, half the machine's threads
 by default (`-j`), and print the paths they write in the order of their
 inputs. `trim` cuts only the silence that opens a file, by stream copy; `-i`
 replaces the files, keeping the originals as `.bkp` and their dates. A cover
@@ -335,7 +344,8 @@ video, or with `-mix` as one, its tracks kept in `.tracks` and joined with a
 chapter for each. Files from the disk are copied in or made into MP3s. The
 downloading and the converting are [media](#media)'s, run as a program.
 `fm add` prints the command that transcribes what it added, and `-hear` runs
-it.
+it. What it downloads is yours to answer for, as [media](#media) says, and a
+feed of it is best kept to your own devices.
 
 The pages list the shows, play an episode with a player that keeps going
 while you browse, jump between its chapters and follow its transcript along
