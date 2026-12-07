@@ -14,6 +14,7 @@
 package asr
 
 import (
+	"cmp"
 	"context"
 	"io"
 	"time"
@@ -123,6 +124,11 @@ type Options struct {
 	// the SDK hard-codes that off, and no callback arrives until the end. A
 	// nineteen-minute recording otherwise looks like a hung command.
 	Waiting func(elapsed, audio time.Duration)
+
+	// Looped, when set, is told of each loop the decoder fell into: the line
+	// it kept repeating, how many times, and the stretch that is decoded
+	// again in its place. See mend.
+	Looped func(text string, times int, from, to time.Duration)
 }
 
 // Transcribe decodes one stream. A file on disk goes through TranscribePath
@@ -138,9 +144,34 @@ func (e *Engine) Transcribe(ctx context.Context, r io.Reader, o Options) (Transc
 // transcribe is where both input paths meet. Decoding happens before it so the
 // length of the audio is known here, which is the only thing that makes the
 // wait legible while whisper is busy.
+//
+// The segments go to OnSegment only once the loops are mended, so that what
+// shows is what is written.
 func (e *Engine) transcribe(ctx context.Context, samples []float32, o Options) (Transcription, error) {
-	defer o.waiting(ctx, time.Duration(len(samples))*time.Second/sampleRate)()
-	return e.b.Transcribe(ctx, samples, o.options()...)
+	defer o.waiting(ctx, duration(len(samples)))()
+	each := o.OnSegment
+	o.OnSegment = nil
+	tr, err := e.b.Transcribe(ctx, samples, o.options()...)
+	if err != nil {
+		return tr, err
+	}
+	// A loop is decoded again in the language found for the whole: a window
+	// of music left to guess would guess anything.
+	again := o
+	again.Language = cmp.Or(o.Language, tr.Language)
+	decode := func(ctx context.Context, s []float32) (Transcription, error) {
+		return e.b.Transcribe(ctx, s, again.options()...)
+	}
+	tr, err = mend(ctx, samples, tr, decode, o.Looped)
+	if err != nil {
+		return tr, err
+	}
+	if each != nil {
+		for _, s := range tr.Segments {
+			each(s)
+		}
+	}
+	return tr, nil
 }
 
 // waiting starts the heartbeat and returns the function that stops it.

@@ -39,6 +39,15 @@ is what makes a chapter list say where each chapter starts:
 
 	ai hear lecture.mkv | ai recap -s brief,terms,chapters,facts,tips
 
+Whisper writes each half minute with the text before it as a prompt, and on
+music it can fall into a loop: one line, or "[Music]", over and over to the
+end of the recording, with whatever was said meanwhile lost. hear takes four
+segments in a row that say the same for a loop and decodes their stretch
+again, half a minute at a time from a clean start; what still repeats is
+kept once. A music station then takes about as long as speech, half its
+length or a little more, where a loop had made it quicker and empty; speech,
+which hardly loops, takes no longer.
+
 Given file or directory arguments, or a list with --files-from, the commands
 process those instead. The model is loaded once for the whole run, so a batch
 does not pay the load cost per file. A directory contributes the files

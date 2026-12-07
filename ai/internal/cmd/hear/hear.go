@@ -34,6 +34,12 @@ SubRip unless --format or the extension of -o says otherwise: the times are
 what lets the rest of the pipeline say where things were said, and plain text
 can always be had from subtitles but never the other way round.
 
+Whisper writes each half minute with the text before it as a prompt, and on
+music it can fall into a loop: one line, or "[Music]", over and over to the
+end, and what was said meanwhile is lost. Four segments in a row that say the
+same are taken for a loop, and their stretch is decoded again, half a minute
+at a time from a clean start; what still repeats is kept once.
+
     ai hear lecture.mkv | ai recap -s chapters
     ai hear -l en -r ~/podcasts                 each episode.srt beside it
     ai hear --files-from hear.list              the episodes a list names`
@@ -208,8 +214,19 @@ func (c *Command) options(p *cli.Printer) asr.Options {
 			}
 			p.Raw(fmt.Sprintf("  %s  %s\n", stamp(seg.StartMs, "."), text))
 		}
+
+		o.Looped = func(text string, times int, from, to time.Duration) {
+			p.Printf("whisper looped on %q, %d times: decoding %s–%s again",
+				text, times, clock(from), clock(to))
+		}
 	}
 	return o
+}
+
+// clock writes a time as H:MM:SS, as a player shows it.
+func clock(d time.Duration) string {
+	s := int64(d / time.Second)
+	return fmt.Sprintf("%d:%02d:%02d", s/3600, s%3600/60, s%60)
 }
 
 // threads is how many CPU threads whisper decodes with: the flag, then the

@@ -157,6 +157,13 @@ ai hear --files-from radio/hear.list  # the episodes a list names
 ai recap -s chapters -d notes talks/  # talks/x.srt -> notes/x-recap.md
 ```
 
+On music whisper can fall into a loop, one line or `[Music]` to the end of
+the recording, losing whatever was said meanwhile. `ai hear` decodes such a
+stretch again half a minute at a time from a clean start, which brings back
+the DJ between the songs. A music station then takes about as long as speech,
+half its length or a little more; speech, which hardly loops, takes no
+longer.
+
 Roles (`fast`, `smart`, `asr`, ...) map to concrete model names through
 `~/.config/ai/config`, so nothing hard-codes a model.
 
