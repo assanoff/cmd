@@ -83,10 +83,12 @@ would come out the same is left alone, and its date with it, so a feed does
 not offer it again.
 
 add loads no model: it prints the ai hear command that transcribes the new
-episodes, and -hear runs it, in the show's LANGUAGE. A shelf of shows takes
-no episodes, as one would make it a show and hide the rest: -d names the
-show. The downloading and the converting are media's, run as a program:
-media fetch, audio and mix.
+episodes that came without a transcript, and -hear runs it, in the show's
+LANGUAGE. A shelf of shows takes no episodes, as one would make it a show
+and hide the rest: -d names the show. The downloading and the converting
+are media's, run as a program: media fetch, audio and mix. What is
+downloaded is the user's to answer for, as media's documentation says, and
+a feed of it is best kept to the user's own devices.
 
 # Serving
 

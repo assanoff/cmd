@@ -324,7 +324,9 @@ func TestAddFiles(t *testing.T) {
 	}
 }
 
-// -hear transcribes the new episodes in the language of the show.
+// -hear transcribes the new episodes in the language of the show: one
+// into its .srt by name, as ai hear prints a file alone otherwise, several
+// as a batch, each beside its own. One that came with its transcript has it.
 func TestAddHear(t *testing.T) {
 	log := fakeTools(t)
 	show := t.TempDir()
@@ -332,9 +334,28 @@ func TestAddHear(t *testing.T) {
 	if _, err := runAdd(t, "-q", "-d", show, "-hear", "https://example.com/v"); err != nil {
 		t.Fatal(err)
 	}
-	want := "ai hear|-l|ru|-q|" + filepath.Join(show, "Clip.mp3") + "\n"
-	if got := calls(t, log); !strings.Contains(got, want) {
-		t.Errorf("no %q in\n%s", want, got)
+	one := filepath.Join(show, "Clip")
+	if _, err := runAdd(t, "-q", "-d", show, "-hear", "https://example.com/p?list=PL1"); err != nil {
+		t.Fatal(err)
+	}
+	src := t.TempDir()
+	mustWrite(t, filepath.Join(src, "set.mp3"), fakeMP3())
+	mustWrite(t, filepath.Join(src, "set.srt"), []byte("1\n"))
+	if _, err := runAdd(t, "-q", "-d", show, "-hear", filepath.Join(src, "set.mp3")); err != nil {
+		t.Fatal(err)
+	}
+	got := calls(t, log)
+	for _, want := range []string{
+		"ai hear|-l|ru|-o|" + one + ".srt|-q|" + one + ".mp3\n",
+		"ai hear|-l|ru|-q|" + filepath.Join(show, "001. One.mp3") + "|" +
+			filepath.Join(show, "002. Two.mp3") + "\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q in\n%s", want, got)
+		}
+	}
+	if n := strings.Count(got, "ai hear|"); n != 2 {
+		t.Errorf("ai hear ran %d times, want 2:\n%s", n, got)
 	}
 }
 

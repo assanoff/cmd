@@ -350,12 +350,27 @@ func (o *addOpts) after(ctx context.Context, added []string, fresh bool) error {
 		}
 		o.sw.say("%s: a template of the show's settings, to fill in", conf)
 	}
+	// An episode that came with its transcript has it.
+	var todo []string
+	for _, p := range added {
+		if !exists(stem(p)+".srt") && !exists(stem(p)+".vtt") {
+			todo = append(todo, p)
+		}
+	}
+	if len(todo) == 0 {
+		return nil
+	}
 	hear := []string{"hear"}
 	if s.Settings.Speech != "" {
 		hear = append(hear, "-l", s.Settings.Speech)
 	}
+	// ai hear writes the transcript of a file alone to standard output, and
+	// those of several beside each: one episode is given its .srt by name.
+	if len(todo) == 1 {
+		hear = append(hear, "-o", stem(todo[0])+".srt")
+	}
 	if !o.hear {
-		o.sw.say("to transcribe: ai %s", shellLine(append(hear, added...)))
+		o.sw.say("to transcribe: ai %s", shellLine(append(hear, todo...)))
 		return nil
 	}
 	if o.sw.quiet {
@@ -366,7 +381,7 @@ func (o *addOpts) after(ctx context.Context, added []string, fresh bool) error {
 		return errors.New("ai is not installed, and -hear needs it: " +
 			"go install github.com/assanoff/cmd/ai@latest")
 	}
-	cmd := exec.CommandContext(ctx, bin, append(hear, added...)...)
+	cmd := exec.CommandContext(ctx, bin, append(hear, todo...)...)
 	// Standard output carries the episodes; what ai writes is progress here.
 	cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
 	if err := cmd.Run(); err != nil {
