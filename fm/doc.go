@@ -10,6 +10,7 @@ Usage:
 	fm serve    [-a addr] [-p port] [-prefix path] [-u url] [-q] [dir]
 	fm gen      [-u url] [-p port] [-prefix path] [-f] [-n] [-q] [dir]
 	fm init     [-f] [-n] [-q] [dir]
+	fm add      [-d show] [-title text] [-mix] [-hear] [-f] [-n] [-q] <url|file>...
 
 There is no database and nothing to register. A podcast is a directory:
 
@@ -58,6 +59,34 @@ audio itself, where every player shows them, and writes a .pl from a
 tracklist or a video description: media chapters --pl. Both read the file
 with the same code, internal/pl, kept identical in the two and checked by
 the repository's make check.
+
+# Adding episodes
+
+	fm add -d talks https://youtu.be/...                  # Title.mp3, its .pl and art
+	fm add -d lectures 'https://youtube.com/playlist?list=...'
+	fm add -d sets -mix 'https://youtube.com/playlist?list=...'
+	fm add -d talks -title 'Day 1' talk.mkv               # Day 1.mp3, from the disk
+
+add makes episodes and leaves them in a show, made if it is not there; a
+show made by it gets the fm.conf template of init. A video's episode is
+named by its title, with its description and chapters in a .pl and its
+picture as its art, and a playlist gives one for each video; a second run
+fetches only what is new. -title names the one episode, its file and its
+.pl both. An MP3 from the disk is copied in as it is and anything else made
+into one, and either brings along the .pl, art and transcript beside it.
+
+-mix makes one episode of a playlist. Its tracks are kept in the show, in
+.tracks/<playlist>, which nothing serves, and joined with a chapter for
+each, under the playlist's title, description and cover. Run again, it
+fetches what the playlist gained and joins it all anew; an episode that
+would come out the same is left alone, and its date with it, so a feed does
+not offer it again.
+
+add loads no model: it prints the ai hear command that transcribes the new
+episodes, and -hear runs it, in the show's LANGUAGE. A shelf of shows takes
+no episodes, as one would make it a show and hide the rest: -d names the
+show. The downloading and the converting are media's, run as a program:
+media fetch, audio and mix.
 
 # Serving
 
@@ -160,7 +189,7 @@ PORT (3224), PREFIX (/radio) and BASE_URL belong in ~/.config/fm/config.
 
 # Dependencies
 
-None, ffmpeg included: lengths come from the MP3 headers. seek for the
-search box.
+None for serving, ffmpeg included: lengths come from the MP3 headers. seek
+for the search box; media 0.5.1 or later for add, and ai for add -hear.
 */
 package main

@@ -42,6 +42,7 @@ func init() {
 		serveCommand(),
 		genCommand(),
 		initCommand(),
+		addCommand(),
 	}
 }
 
