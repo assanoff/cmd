@@ -16,6 +16,7 @@ Usage:
 	media mix      [-o file] [--title text] [--description text] [--artist name]
 	               [--cover image] [-f] [-n] [-q] <dir|audio>...
 	media chapters [--title text] [--cover image] [--pl out.pl] [-f] [-n] [-q] <audio|dir> [tracklist|-]
+	media shrink   [-o file | -d dir | -i] [--height lines] [-r] [-j n] [-f] [-n] [-q] <video|dir>...
 
 It is one of the tools of github.com/assanoff/cmd: it knows files and
 nothing of what they are for. fm makes podcasts of what it leaves, and
@@ -154,6 +155,33 @@ The audio is stream-copied and keeps its tags, its cover and its date: a
 feed dates an episode by its file, and new chapters do not make an episode
 new. --title and --cover set those too, and --pl writes the tracklist as a
 .pl, which is how a description pasted from a video ends up in a feed.
+
+# Smaller videos
+
+	media shrink -n -r ~/courses                        # what would be shrunk
+	media shrink lecture.mkv                            # lecture-small.mp4 beside it
+	media shrink -i -r ~/courses                        # in place, the originals into the trash
+
+shrink writes videos as HEVC no taller than 720 lines (--height) and no
+faster than 30 frames a second, with the sound as AAC at 96 kbit/s, stereo
+at most; text subtitles, chapters and tags stay. A 1080p H.264 lecture comes
+out at about a twelfth of its size, VMAF 84 against the original.
+
+It encodes on the graphics chip where there is one: Intel Quick Sync, NVIDIA
+NVENC or Apple's VideoToolbox, whichever answers first, and libx265 where none
+does. With Quick Sync the frames are decoded and scaled on the chip as well,
+an hour of 1080p in under four minutes; a codec it does not decode, DivX in an
+AVI for one, is decoded in software instead. Two videos are worked on at once
+(-j), which gets a third more out of the chip than one.
+
+A video in HEVC or AV1 already, and no taller than --height, is small
+already and left alone; so is one whose result would keep more than nine
+tenths of its size. Beside its source a result takes the suffix "-small";
+into -o or -d it keeps its name, as an MP4, and what is small already is
+copied there as it is. -i replaces each video and its date stays: the
+original goes into the trash, where it can be had back, rather than beside
+the result as trim's .bkp does, since there it would keep the very space
+shrinking is for.
 
 # The .pl descriptor
 

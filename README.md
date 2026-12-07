@@ -9,7 +9,7 @@ command never drags in another's dependencies.
 | ------- | ------------ |
 | [ai](ai) | Transcribe, prompt, summarize, translate and search recordings with local models |
 | [seek](seek) | Find where something was said in audio and video, by meaning and by words |
-| [media](media) | Download sound and video, trim silence, square covers, join tracks into one file with chapters |
+| [media](media) | Download sound and video, trim silence, square covers, join tracks with chapters, shrink videos |
 | [fm](fm) | Make, publish and play podcasts from directories of audio |
 | [go-audit](go-audit) | Run the Go linters and checkers over a module, keep and browse the reports |
 | [dupes](dupes) | Find duplicate files and directories across disks; move the extra copies aside, never delete |
@@ -49,8 +49,8 @@ tools   ai     models               hear · tr · recap · ask · embed · img �
         media  ffmpeg and yt-dlp    fetch · audio · cover · mix · trim · chapters
 ```
 
-`am` and `ai img` are planned, and `media` has `fetch`, `audio`, `trim`,
-`cover`, `mix` and `chapters` so far. `ai seek`, which `seek` grew out of, is gone since ai 0.8.
+`am` and `ai img` are planned. `media` has `fetch`, `audio`, `trim`, `cover`,
+`mix`, `chapters` and `shrink`. `ai seek`, which `seek` grew out of, is gone since ai 0.8.
 
 **Tools** do one thing and do not know who called them. Subcommands share a
 tool when they share state: the models, the index, the ffmpeg and yt-dlp
@@ -255,8 +255,7 @@ itself has none. `go doc github.com/assanoff/cmd/seek` has the shapes.
 
 `media` works on audio and video files with ffmpeg and leaves each result
 beside its source. It knows files and nothing of what they are for; `fm`
-makes podcasts of what it leaves. Shrinking video comes next, in place of
-the shell scripts that do it now.
+makes podcasts of what it leaves.
 
 ```sh
 go install github.com/assanoff/cmd/media@latest
@@ -269,6 +268,7 @@ media cover --at 4:10 lecture.mkv                      # a square frame, lecture
 media cover https://youtu.be/...                       # a square thumbnail, cover.jpg
 media mix --title 'Late Set 12' ./tracks               # one file, its chapters and .pl
 media chapters set.mp3 set.pl                          # a tracklist into the file
+media shrink -i -r ~/courses                           # HEVC at 720p, originals to the trash
 yt-dlp --get-description URL | media chapters set.mp3  # a video's description
 ```
 
@@ -286,6 +286,11 @@ chapter by the frames before it, padding included, so a long set does not
 drift; tracks that differ are encoded again. It names chapters from the
 tags, or from `Artist - Track.mp3`, and writes them into the file and into a
 `.pl` beside it.
+
+`shrink` writes HEVC at up to 720p on the graphics chip where there is one
+(Quick Sync, NVENC, VideoToolbox) and with libx265 where there is none: a
+1080p H.264 lecture comes out at a twelfth of its size. `-i` puts the
+originals into the trash, where they can be had back.
 
 A chapter is any line that carries a time, leading or trailing, so a whole
 video description will do; a `.pl` is read by its own stricter rule. The

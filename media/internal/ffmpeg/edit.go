@@ -139,16 +139,21 @@ func Square(src, dest string, size int, at string) error {
 		_, err := run("ffmpeg", args...)
 		return err
 	}
-	if at == "" {
-		return square(nil)
+	if at != "" {
+		// -ss before -i seeks to the keyframe before the moment: fast, and
+		// close enough for a still.
+		err := square([]string{"-ss", at})
+		if fi, statErr := os.Stat(dest); err == nil && statErr == nil && fi.Size() > 0 {
+			return nil
+		}
 	}
-	// -ss before -i seeks to the keyframe before the moment: fast, and close
-	// enough for a still.
-	err := square([]string{"-ss", at})
-	if fi, statErr := os.Stat(dest); err != nil || statErr != nil || fi.Size() == 0 {
-		return square(nil)
+	err := square(nil)
+	// An MP3 without a cover has no picture at all, and ffmpeg says so in
+	// its own words.
+	if err != nil && strings.Contains(err.Error(), "does not contain any stream") {
+		return fmt.Errorf("%s has no picture to take", filepath.Base(src))
 	}
-	return nil
+	return err
 }
 
 // tail is how every result ends: ID3v2.3 for an MP3, the version Apple's

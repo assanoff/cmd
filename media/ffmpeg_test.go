@@ -175,6 +175,13 @@ func TestCover(t *testing.T) {
 	if code, out, _ := capture(t, "cover", "-q", "--size", "100", wide); code != 0 || out != "" {
 		t.Errorf("second run: exit %d, printed %q", code, out)
 	}
+	// An MP3 without a cover has nothing to take, and says so.
+	bare := filepath.Join(dir, "bare.mp3")
+	silenceThenTone(t, bare)
+	if code, _, errs := capture(t, "cover", "-q", bare); code != exitError ||
+		!strings.Contains(errs, "bare.mp3 has no picture to take") {
+		t.Errorf("an MP3 without a cover: exit %d: %s", code, errs)
+	}
 }
 
 func size(t *testing.T, path string) (w, h int) {

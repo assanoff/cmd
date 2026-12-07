@@ -49,6 +49,7 @@ func commands() []*command {
 		coverCommand(),
 		mixCommand(),
 		chaptersCommand(),
+		shrinkCommand(),
 	}
 }
 
