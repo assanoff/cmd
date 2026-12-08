@@ -43,10 +43,14 @@ Whisper writes each half minute with the text before it as a prompt, and on
 music it can fall into a loop: one line, or "[Music]", over and over to the
 end of the recording, with whatever was said meanwhile lost. hear takes four
 segments in a row that say the same for a loop and decodes their stretch
-again, half a minute at a time from a clean start; what still repeats is
-kept once. A music station then takes about as long as speech, half its
-length or a little more, where a loop had made it quicker and empty; speech,
-which hardly loops, takes no longer.
+again, half a minute at a time from a clean start, together with the audio
+whisper jumped on its way into the loop and out of it; what still repeats is
+kept once. Whisper also jumps audio with no loop at all, most of all over the
+music bed of an ad: twenty seconds or more with no words are decoded again
+the same way, and what that finds is taken if it says four words or more. A
+music station then takes about as long as speech, half its length or a
+little more, where a loop had made it quicker and empty; speech, which
+hardly loops or jumps, takes no longer.
 
 Given file or directory arguments, or a list with --files-from, the commands
 process those instead. The model is loaded once for the whole run, so a batch

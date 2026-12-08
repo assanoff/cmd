@@ -38,7 +38,10 @@ Whisper writes each half minute with the text before it as a prompt, and on
 music it can fall into a loop: one line, or "[Music]", over and over to the
 end, and what was said meanwhile is lost. Four segments in a row that say the
 same are taken for a loop, and their stretch is decoded again, half a minute
-at a time from a clean start; what still repeats is kept once.
+at a time from a clean start; what still repeats is kept once. Whisper also
+jumps audio now and then, most of all over the music bed of an ad: twenty
+seconds or more with no words are decoded again the same way, and what that
+finds is taken if it says four words or more.
 
     ai hear lecture.mkv | ai recap -s chapters
     ai hear -l en -r ~/podcasts                 each episode.srt beside it
@@ -218,6 +221,15 @@ func (c *Command) options(p *cli.Printer) asr.Options {
 		o.Looped = func(text string, times int, from, to time.Duration) {
 			p.Printf("whisper looped on %q, %d times: decoding %s–%s again",
 				text, times, clock(from), clock(to))
+		}
+
+		o.Holed = func(from, to time.Duration, words int) {
+			found := "nothing"
+			if words > 0 {
+				found = fmt.Sprintf("%d words", words)
+			}
+			p.Printf("no words in %s–%s: decoded again, %s",
+				clock(from), clock(to), found)
 		}
 	}
 	return o

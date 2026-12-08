@@ -129,6 +129,11 @@ type Options struct {
 	// it kept repeating, how many times, and the stretch that is decoded
 	// again in its place. See mend.
 	Looped func(text string, times int, from, to time.Duration)
+
+	// Holed, when set, is told of each hole decoded again: a stretch of 20 s
+	// or more that came back with no words, and how many words the second
+	// call found there, 0 when too few to be taken. See mend.
+	Holed func(from, to time.Duration, words int)
 }
 
 // Transcribe decodes one stream. A file on disk goes through TranscribePath
@@ -155,14 +160,14 @@ func (e *Engine) transcribe(ctx context.Context, samples []float32, o Options) (
 	if err != nil {
 		return tr, err
 	}
-	// A loop is decoded again in the language found for the whole: a window
-	// of music left to guess would guess anything.
+	// A loop or a hole is decoded again in the language found for the
+	// whole: a window of music left to guess would guess anything.
 	again := o
 	again.Language = cmp.Or(o.Language, tr.Language)
 	decode := func(ctx context.Context, s []float32) (Transcription, error) {
 		return e.b.Transcribe(ctx, s, again.options()...)
 	}
-	tr, err = mend(ctx, samples, tr, decode, o.Looped)
+	tr, err = mend(ctx, samples, tr, decode, reports{looped: o.Looped, holed: o.Holed})
 	if err != nil {
 		return tr, err
 	}
