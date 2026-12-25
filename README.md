@@ -15,6 +15,7 @@ command never drags in another's dependencies.
 | [dupes](dupes) | Find duplicate files and directories across disks; move the extra copies aside, never delete |
 | [reqlog](reqlog) | An HTTP endpoint that answers every request and prints what came in |
 | [prr](prr) | Read GitLab merge requests and GitHub pull requests locally, review them with an agent |
+| [rel](rel) | Release a repository: suggest the next version, check the commit, tag it and push the tag |
 
 ## Install
 
