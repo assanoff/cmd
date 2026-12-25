@@ -592,34 +592,35 @@ the only form `go install github.com/assanoff/cmd/fm@v0.1.0` can resolve:
 git tag fm/v0.1.0
 ```
 
-The `Makefile` does the tagging, and checks the version before it does — the
-targets below are thin wrappers over `scripts/release.sh`, which is where the
-version arithmetic and the checks live. Each command reports the version it was
+[`rel`](rel) does the tagging, and checks the version before it does; what it
+verifies is in [`.rel.yaml`](.rel.yaml). Each command reports the version it was
 built from through `-version` (`go-audit version`), read out of the build info
 Go stamps into a binary installed from a tag.
 
 ```sh
-make versions                       # what every command is at
-make changes MOD=fm              # commits touching fm since its last tag
-make release-suggest MOD=fm      # the step those commit messages call for
-make release-patch MOD=fm        # tag and push it
-make release MOD=fm VERSION=v0.2.0
+rel version                         # what every command is at
+rel --module fm changes          # commits touching fm since its last tag
+rel --module fm next             # the version those commits call for
+rel --module fm auto             # tag that version and push it
+rel --module fm patch            # the next patch, whatever the commits say
+rel --module fm release v0.2.0
 ```
 
-A release only goes out if the working tree is clean, the version is exactly one
-patch, minor, or major step above that command's latest tag, something in that
-directory actually changed since it (`FORCE=1` overrides), and the module builds
-and tests. `release-suggest` reads the conventional-commit subjects — `feat:` is
-a minor step, a `!` marker or `BREAKING CHANGE` is major, anything else a patch —
-and below v1 a breaking change becomes a minor step instead. `release-auto`
-tags the version it names.
+A release only goes out if the working tree is clean, the commit is on the
+branch of the remote, the version is exactly one patch, minor, or major step
+above that command's latest tag, something in that directory actually changed
+since it (`--force` overrides), and the module builds and tests. `rel next` reads
+the conventional commits — `feat:` is a minor step, a `!` marker or `BREAKING
+CHANGE` is major, anything else a patch — and below v1 a breaking change becomes
+a minor step instead. When there are only `chore`, `docs`, `test`, `ci` and
+`style` commits, it calls for no release.
 
-Going to v2 needs the module path to end in `/v2` first; `make release-major`
-says so rather than cutting a tag Go cannot resolve.
+Going to v2 needs the module path to end in `/v2` first; `rel major` says so
+rather than cutting a tag Go cannot resolve.
 
-Development targets take the same `MOD=` selector and run over every command
-without it. `make check` is the gate: `fmt-check`, `pl-check`, `vet`, `lint`,
-`test`.
+The development targets of the `Makefile` take a `MOD=` selector and run over
+every command without it. `make check` is the gate: `fmt-check`, `pl-check`, `vet`,
+`lint`, `test`.
 
 ```sh
 make check              # all commands

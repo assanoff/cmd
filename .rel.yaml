@@ -1,0 +1,14 @@
+# What rel (github.com/assanoff/cmd/rel, the directory rel here) does before it
+# tags a release of a command. It holds for every module of the repository:
+# the commands run in the directory of the module that --module names, and the
+# tag message is its default, "fm v0.1.0".
+#
+# -o /dev/null: in a module of one main package a plain go build ./... writes
+# the binary into the module, and the tree is no longer clean.
+verify:
+  - go build -o /dev/null ./...
+  - go test -short ./...
+# The commands have no public packages: the commits name the step.
+suggest: [commits]
+released:
+  - go install github.com/assanoff/cmd/{module}@{version}

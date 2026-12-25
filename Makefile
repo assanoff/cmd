@@ -1,7 +1,6 @@
 .DEFAULT_GOAL := help
 
-GO      ?= go
-ORIGIN  ?= origin
+GO ?= go
 
 # NOT named LINT: GNU make defines LINT = lint among its built-in variables, and
 # `?=` only assigns when a variable is undefined — so `LINT ?= golangci-lint`
@@ -9,14 +8,6 @@ ORIGIN  ?= origin
 # does not exist here. The gate reported "command not found" and `make check`
 # had never actually linted anything.
 LINT_BIN ?= golangci-lint
-
-# The version and release logic lives in a script: it is ordinary shell there,
-# not shell escaped through make. The script reads MOD, VERSION, FORCE, ORIGIN
-# and GO from the environment; MOD and friends are exported automatically
-# because they come from the command line, the defaults above are not.
-RELEASE := scripts/release.sh
-export GO
-export ORIGIN
 
 # Build tags applied to every Go invocation. Empty by design: a plain
 # `go install github.com/assanoff/cmd/<name>@latest` has to produce the same
@@ -30,8 +21,7 @@ GOTAGS := $(if $(TAGS),-tags $(TAGS),)
 MODULES := $(sort $(patsubst %/go.mod,%,$(wildcard */go.mod)))
 
 # MOD narrows every target to one command: `make test MOD=fm`. Left empty,
-# the per-module targets run over all of them. The release targets require it —
-# versions are per command, so there is nothing sensible to release "for all".
+# the per-module targets run over all of them.
 MODS := $(if $(MOD),$(MOD),$(MODULES))
 
 # Dev tool versions (override to pin, e.g. GOFUMPT=mvdan.cc/gofumpt@v0.6.0).
@@ -46,8 +36,6 @@ help: ## Show this help
 	@echo ""
 	@echo "  Most targets take MOD=<command> to work on one module:"
 	@echo "    make test MOD=fm"
-	@echo "  The release targets require it:"
-	@echo "    make release MOD=fm VERSION=v0.1.0"
 
 .PHONY: list
 list: ## List the commands in this repository
@@ -138,49 +126,12 @@ clean: ## Remove built binaries and coverage data
 	@rmdir bin 2>/dev/null || true
 	@echo ">> cleaned"
 
-# ------------------------------------------------------- versions & releasing
+# ------------------------------------------------------------------ releasing
 #
-# Thin wrappers over scripts/release.sh — run it directly for the same result:
-#   MOD=fm scripts/release.sh changes
-
-.PHONY: versions
-versions: ## Print the current released version of every command
-	@$(RELEASE) versions
-
-.PHONY: version
-version: ## Print the current released version of MOD
-	@$(RELEASE) version
-
-.PHONY: changes
-changes: ## Show the commits touching MOD since its last release
-	@$(RELEASE) changes
-
-.PHONY: release-suggest
-release-suggest: ## Print the version the commits since the last tag call for
-	@$(RELEASE) suggest
-
-.PHONY: release
-release: ## Tag & push a release: make release MOD=fm VERSION=v0.1.0
-	@$(RELEASE) release
-
-.PHONY: release-auto
-release-auto: ## Tag & push the version the commit messages call for
-	@$(RELEASE) auto
-
-.PHONY: release-patch
-release-patch: ## Release the next patch version of MOD
-	@$(RELEASE) bump patch
-
-.PHONY: release-minor
-release-minor: ## Release the next minor version of MOD
-	@$(RELEASE) bump minor
-
-.PHONY: release-major
-release-major: ## Release the next major version of MOD (needs a /vN module path)
-	@$(RELEASE) bump major
-
-# The individual release gates, runnable on their own to see what a release
-# would say before cutting one.
-.PHONY: require-mod check-clean check-version check-changes
-require-mod check-clean check-version check-changes:
-	@$(RELEASE) $@
+# Versions are per command: a release is a <command>/vX.Y.Z tag pushed to
+# origin, cut by rel (.rel.yaml holds what it verifies):
+#   go install github.com/assanoff/cmd/rel@latest
+#   rel version               what every command is at
+#   rel --module fm next   the version the commits touching fm call for
+#   rel --module fm auto   verify, tag and push that version
+#   rel --module fm patch  the next patch version, chosen by hand
