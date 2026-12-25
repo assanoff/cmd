@@ -27,6 +27,7 @@ commands:
 	auto               release the version next prints
 	patch|minor|major  release the next step, chosen by hand
 	release vX.Y.Z     release the version given
+	init               write .rel.yaml: the defaults, with comments
 
 A release is an annotated tag on a commit that passed the checks, pushed to
 the remote; CI publishes from it.
@@ -130,6 +131,9 @@ func (a *app) main(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	if name == "init" {
+		return a.initConfig(found)
+	}
 	if name == "version" && a.opts.module == "" && found.many {
 		return a.printVersions(ctx, found.nested)
 	}
@@ -206,7 +210,8 @@ func (o *options) parse(args []string) ([]string, error) {
 func checkArgs(name string, args []string) error {
 	most := 0
 	switch name {
-	case "version", "changes", "next", "auto", "patch", "minor", "major":
+	case "version", "changes", "next", "auto", "patch", "minor", "major",
+		"init":
 	case "check":
 		most = 1
 	case "release":

@@ -18,6 +18,7 @@ Usage:
 	rel [flags] auto               release the version next prints
 	rel [flags] patch|minor|major  release the next step, chosen by hand
 	rel [flags] release vX.Y.Z     release the version given
+	rel [flags] init               write .rel.yaml: the defaults, with comments
 
 Flags go before or after the command:
 
@@ -126,7 +127,13 @@ A release is refused unless all of these hold, checked in this order:
 
 # Configuration
 
-The file .rel.yaml in the root of the repository is optional:
+The file .rel.yaml in the root of the repository is optional. rel init writes
+one to start from: every key with its default and a comment on what it is
+for, and the other choices as comments to uncomment, so the file changes
+nothing until it is edited. With --module it is the file of that module; in a
+repository of several modules without --module, the file of the root. A file
+that exists is left alone, and --dry-run prints the text instead of writing
+it. By hand the file looks like this:
 
 	verify:                  # default for a Go module: go vet ./... and
 	  - make generate-templ  # go test -race ./...; otherwise nothing
