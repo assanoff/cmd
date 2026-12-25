@@ -104,14 +104,6 @@ func refusals() []refusal {
 			says: "none is known here",
 		},
 		{
-			name: "not a version", args: []string{"release", "1.0"},
-			says: "the version must be vX.Y.Z",
-		},
-		{
-			name: "prerelease", args: []string{"release", "v1.0.0-rc.1"},
-			says: "no prerelease/build suffix",
-		},
-		{
 			name: "more than one step",
 			set: func(f *fixture) {
 				f.release("v0.1.0")

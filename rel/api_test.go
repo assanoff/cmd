@@ -141,7 +141,7 @@ func TestSuggestFromAPIAndCommits(t *testing.T) {
 				f.packages = tt.packages
 			}
 			f.report(tt.report, tt.err)
-			f.want(exitOK, tt.want+"\n", []string{tt.stderr}, "suggest")
+			f.want(exitOK, tt.want+"\n", []string{tt.stderr}, "next")
 		})
 	}
 }
@@ -153,16 +153,16 @@ func TestSuggestStopsWhenGoreleaseFails(t *testing.T) {
 	command := "go run " + goreleasePackage
 
 	f.report(broken, errExit)
-	f.want(exitFailure, "", []string{"undefined: Missing", "Errors were found", command}, "suggest")
+	f.want(exitFailure, "", []string{"undefined: Missing", "Errors were found", command}, "next")
 
 	f.gorelease = func(_ []string, p program) error {
 		_, _ = p.stderr.Write([]byte("go: downloading x\ngorelease: no such version\nexit status 1\n"))
 		return errExit
 	}
-	f.want(exitFailure, "", []string{"no such version", command, "suggest: [commits]"}, "suggest")
+	f.want(exitFailure, "", []string{"no such version", command, "suggest: [commits]"}, "next")
 
 	f.report("# summary\nSuggested version: v0.0.9\n", nil)
-	f.want(exitFailure, "", []string{"not one step above"}, "suggest")
+	f.want(exitFailure, "", []string{"not one step above"}, "next")
 }
 
 func TestSuggestFromAPINeedsACleanTree(t *testing.T) {
@@ -171,8 +171,8 @@ func TestSuggestFromAPINeedsACleanTree(t *testing.T) {
 	f.commit("feat: a")
 	f.report(noChange, nil)
 	f.write("new.go", "package shop\n")
-	f.want(exitFailure, "", []string{"working tree is dirty"}, "suggest")
-	f.want(exitOK, "v0.2.0\n", []string{"working tree is dirty"}, "suggest", "--force")
+	f.want(exitFailure, "", []string{"working tree is dirty"}, "next")
+	f.want(exitOK, "v0.2.0\n", []string{"working tree is dirty"}, "next", "--force")
 }
 
 func TestReleaseIsValidatedByGorelease(t *testing.T) {

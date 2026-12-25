@@ -13,9 +13,9 @@ Usage:
 
 	rel [flags] version            print the latest released version
 	rel [flags] changes            list the commits since the latest release
-	rel [flags] suggest            print the version the changes call for
+	rel [flags] next               print the version the changes call for
 	rel [flags] check [vX.Y.Z]     run every check of a release, tag nothing
-	rel [flags] auto               release the version suggest prints
+	rel [flags] auto               release the version next prints
 	rel [flags] patch|minor|major  release the next step, chosen by hand
 	rel [flags] release vX.Y.Z     release the version given
 
@@ -35,7 +35,7 @@ Flags go before or after the command:
 A repository of one module:
 
 	rel changes
-	rel suggest          # v0.5.0
+	rel next             # v0.5.0
 	rel --dry-run auto
 	rel auto
 
@@ -68,7 +68,7 @@ An incompatible change is a major step, or a minor one below v1, whatever the
 commit messages say. A compatible change, and a new or upgraded requirement in
 go.mod, is a minor step; anything else is a patch. A module path that already
 ends in a newer /vN is a major step too. gorelease reads the working copy, so
-with this source suggest refuses a dirty tree unless --force is given.
+with this source next refuses a dirty tree unless --force is given.
 
 commits reads the conventional commits since the latest release. Beside api it
 can only raise the step: that is how a feature counts in a program, which has
@@ -79,11 +79,11 @@ either case and have a scope. Each line of the body counts as well as the
 subject, so a squashed commit that lists what it holds counts for all of it.
 
 Commits of the types chore, docs, test, ci and style call for no release. When
-there are no others and api reports no change, suggest prints the current
+there are no others and api reports no change, next prints the current
 version and says so on standard error, and auto stops, with --force too; rel
-patch releases anyway. Without any commits suggest prints, for example,
+patch releases anyway. Without any commits next prints, for example,
 "v0.4.0 (no changes)". With api alone neither holds: the commits are not
-looked at, and suggest prints what gorelease says, at least a patch.
+looked at, and next prints what gorelease says, at least a patch.
 
 The commits decide, and rel says so on standard error, when there is no API to
 compare, as in a module of programs and internal packages only, or when
@@ -167,7 +167,7 @@ command that pushes it.
 
 # Output
 
-Results go to standard output: version and suggest print the bare version, for
+Results go to standard output: version and next print the bare version, for
 scripts to read. Progress, warnings and the output of the
 verification go to standard error. The exit status is 0 on success, 1 when a
 check or a command failed and 2 when rel was called wrongly.

@@ -94,16 +94,16 @@ func TestSuggestFromCommits(t *testing.T) {
 			for _, message := range tt.commits {
 				f.commit(message)
 			}
-			f.want(exitOK, tt.want+"\n", nil, "suggest")
+			f.want(exitOK, tt.want+"\n", nil, "next")
 		})
 	}
 }
 
 func TestSuggestWithoutChanges(t *testing.T) {
 	f := newFixture(t, nil)
-	f.want(exitOK, "v0.1.0\n", nil, "suggest")
+	f.want(exitOK, "v0.1.0\n", nil, "next")
 	f.release("v0.4.0")
-	f.want(exitOK, "v0.4.0 (no changes)\n", nil, "suggest")
+	f.want(exitOK, "v0.4.0 (no changes)\n", nil, "next")
 	f.want(exitFailure, "", []string{"nothing changed since the last release"}, "auto")
 	f.want(exitFailure, "", []string{"nothing changed since the last release"}, "auto", "--force")
 	f.wantTags("v0.4.0")
@@ -117,7 +117,7 @@ func TestQuietCommitsCallForNoRelease(t *testing.T) {
 	}
 	f.push()
 	says := []string{"nothing to release", "rel patch"}
-	f.want(exitOK, "v0.4.0\n", says, "suggest")
+	f.want(exitOK, "v0.4.0\n", says, "next")
 	f.want(exitFailure, "", says, "auto")
 	f.want(exitFailure, "", says, "--force", "auto")
 	f.want(exitFailure, "", says, "check")

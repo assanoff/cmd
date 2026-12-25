@@ -22,9 +22,9 @@ const usageText = `usage: rel [flags] <command>
 commands:
 	version            print the latest released version
 	changes            list the commits since the latest release
-	suggest            print the version the changes call for
+	next               print the version the changes call for
 	check [vX.Y.Z]     run every check of a release, tag nothing
-	auto               release the version suggest prints
+	auto               release the version next prints
 	patch|minor|major  release the next step, chosen by hand
 	release vX.Y.Z     release the version given
 
@@ -149,7 +149,7 @@ func (a *app) main(ctx context.Context, args []string) error {
 	}
 	var t target
 	switch name {
-	case "suggest":
+	case "next":
 		return a.printSuggestion(ctx)
 	case "patch":
 		t.step = new(stepPatch)
@@ -206,7 +206,7 @@ func (o *options) parse(args []string) ([]string, error) {
 func checkArgs(name string, args []string) error {
 	most := 0
 	switch name {
-	case "version", "changes", "suggest", "auto", "patch", "minor", "major":
+	case "version", "changes", "next", "auto", "patch", "minor", "major":
 	case "check":
 		most = 1
 	case "release":
@@ -219,6 +219,14 @@ func checkArgs(name string, args []string) error {
 	}
 	if len(args) > most {
 		return usagef("%s: unexpected argument %q", name, args[most])
+	}
+	// A mistyped version is said at once, before the repository is looked
+	// at: the guards would name something else first.
+	if len(args) == 1 {
+		if _, ok := parseVersion(args[0]); !ok {
+			return usagef("%s: the version must be vX.Y.Z "+
+				"(no prerelease/build suffix): got %s", name, args[0])
+		}
 	}
 	return nil
 }

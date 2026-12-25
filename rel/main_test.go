@@ -32,8 +32,8 @@ func TestSeveralModules(t *testing.T) {
 	f.want(exitOK, "  ai         (unreleased)\n  radio      v0.2.0\n", nil, "version")
 	f.want(exitOK, "v0.2.0\n", nil, "--module", "radio", "version")
 	f.want(exitOK, "(unreleased)\n", nil, "--module", "ai", "version")
-	f.want(exitOK, "v0.2.1\n", nil, "--module", "radio", "suggest")
-	for _, command := range []string{"changes", "suggest", "auto", "patch", "check"} {
+	f.want(exitOK, "v0.2.1\n", nil, "--module", "radio", "next")
+	for _, command := range []string{"changes", "next", "auto", "patch", "check"} {
 		f.want(exitUsage, "", []string{"this command needs --module <name>; one of: ai radio"}, command)
 	}
 	f.want(exitUsage, "", []string{"no such module: tv; one of: ai radio"}, "--module", "tv", "patch")
@@ -45,7 +45,7 @@ func TestSeveralModules(t *testing.T) {
 	if got := f.git("tag", "-l", "--format=%(contents)", "radio/v0.2.1"); got != want {
 		t.Errorf("message %q, want %q", got, want)
 	}
-	f.want(exitOK, "v0.2.1 (no changes)\n", nil, "--module", "radio", "suggest")
+	f.want(exitOK, "v0.2.1 (no changes)\n", nil, "--module", "radio", "next")
 	f.want(exitFailure, "", []string{"nothing in radio changed since radio/v0.2.1"},
 		"--module", "radio", "patch")
 }
@@ -117,7 +117,7 @@ func TestExitCodes(t *testing.T) {
 		{"branch like an option", []string{"--branch=-x", "patch"}, exitUsage, "--branch"},
 		{"module of a whole repository", []string{"--module", "radio", "patch"}, exitUsage, "no such module"},
 		{"no repository", []string{"-C", t.TempDir(), "version"}, exitFailure, "find the repository"},
-		{"failed check", []string{"release", "v1"}, exitFailure, "vX.Y.Z"},
+		{"not a version", []string{"release", "v1"}, exitUsage, "vX.Y.Z"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			f.t = t
@@ -127,4 +127,21 @@ func TestExitCodes(t *testing.T) {
 	f.t = t
 	f.want(exitOK, usageText, nil, "-h")
 	f.want(exitOK, "(unreleased)\n", nil, "version")
+}
+
+// TestVersionArgument: a version that is not vX.Y.Z is a usage error, said
+// before any guard looks at the repository.
+func TestVersionArgument(t *testing.T) {
+	f := newFixture(t, nil)
+	f.write("dirty.txt", "not committed")
+	for _, v := range []string{"v1.2", "1.2.3", "v0.4.1-rc1", "v0.4.1+build",
+		"v01.2.3", "vX.Y.Z"} {
+		for _, command := range []string{"release", "check"} {
+			f.want(exitUsage, "", []string{"the version must be vX.Y.Z",
+				"got " + v}, command, v)
+		}
+	}
+	// A well-formed one goes on to the guards.
+	f.want(exitFailure, "", []string{"working tree is dirty"}, "release",
+		"v0.1.0")
 }
