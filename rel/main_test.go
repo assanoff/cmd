@@ -38,7 +38,12 @@ func TestSeveralModules(t *testing.T) {
 	}
 	f.want(exitUsage, "", []string{"no such module: tv; one of: ai radio"}, "--module", "tv", "patch")
 
-	f.want(exitOK, "", []string{">> released radio/v0.2.1"}, "--module", "radio", "auto")
+	f.write(configFile, "suggest: [commits]\nverify: ['true']\n"+
+		"released: ['install example.com/{module}@{version}']\n")
+	f.commit("chore: the hints of a release")
+	f.push()
+	f.want(exitOK, "", []string{">> released radio/v0.2.1",
+		"   install example.com/radio@v0.2.1"}, "--module", "radio", "auto")
 	f.want(exitOK, "", []string{">> first release of ai (v0.1.0)"}, "--module", "ai", "auto")
 	f.wantTags("ai/v0.1.0", "radio/v0.2.0", "radio/v0.2.1")
 	want := "radio v0.2.1\n\nFixes:\n- fix(radio): b"

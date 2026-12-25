@@ -149,7 +149,8 @@ module of several, in the directory of the module; an empty list, [], runs
 none. message is the first line of the tag message, by default the name of the
 module or repository and the version. released are lines printed once the tag
 is pushed: where to watch what it publishes, how to install the version. In
-message and released {version} is v1.2.3 and {number} is 1.2.3. Any other key
+message and released {version} is v1.2.3 and {number} is 1.2.3; in released
+{module} is the name of the module, for the file of the root of several. Any other key
 is an error.
 
 A module of several may have a .rel.yaml in its directory; the keys set there

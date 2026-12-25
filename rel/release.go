@@ -341,6 +341,8 @@ func (a *app) publish(ctx context.Context, h history, v version) error {
 	}
 	a.progress("released %s; CI publishes from the tag", tag)
 	for _, line := range a.cfg.Released {
+		// The file of the root serves every module of a repository.
+		line = strings.ReplaceAll(line, "{module}", a.mod.display)
 		a.print("   " + expand(line, v))
 	}
 	return nil

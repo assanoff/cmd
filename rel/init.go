@@ -113,7 +113,8 @@ func configTemplate(m module) string {
 	b.WriteString("# message: \"Release {version}\"\n")
 	b.WriteString(`
 # released: lines printed once the tag is pushed: where to watch what it
-# publishes, how to install the version. The default is none.
+# publishes, how to install the version. The default is none. {module} is the
+# name of the module, for a file that several modules share.
 # released:
 #   - https://github.com/OWNER/REPO/actions
 #   - image ghcr.io/OWNER/REPO:{number}
