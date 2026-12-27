@@ -13,6 +13,7 @@ The commands are:
 
 	hear    transcribe speech to text
 	ask     run one prompt against a local language model
+	see     read the text or the contents of pictures and videos
 	recap   summarize text, map-reduce over long input
 	tr      translate text
 	embed   turn lines of text into vectors
@@ -98,8 +99,8 @@ running for the vectors. ai seek, which seek grew out of, is gone since 0.8.
 # Models
 
 Models are named by role rather than by name, so no command hard-codes one.
-The roles are "fast", "smart", "code" and "embed" for text and "asr" and
-"asr-fast" for speech; they resolve through ~/.config/ai/config, a flat
+The roles are "fast", "smart", "code" and "embed" for text, "see" for
+pictures and "asr" and "asr-fast" for speech; they resolve through ~/.config/ai/config, a flat
 KEY=value file, and the process environment overrides it. Anything that is not
 a role is passed through as a canonical provider/modelID. ask, recap and tr
 use smart unless -m names another:

@@ -73,6 +73,29 @@ func New(ctx context.Context, name string, log kronk.Logger, report *cli.Printer
 	)
 }
 
+// NewSeer is New for a model loaded to read pictures. tokens is how many
+// tokens the projector may spend on one picture, and zero leaves the model's
+// own default.
+//
+// The default is sized for a photograph, not for a page of text. Kronk 1.33.4
+// gives Gemma 4 280 tokens and Qwen-VL 2116, and each model takes at most 1120
+// and 4096. A 1280x720 frame of a code editor costs Qwen3.5-4B about 900
+// tokens, and it reads the code right.
+func NewSeer(ctx context.Context, name string, tokens int, log kronk.Logger, report *cli.Printer) (*Engine, error) {
+	opts := []kmodel.Option{
+		kmodel.WithContextWindow(seeWindow),
+		kmodel.WithFlashAttention(kmodel.FlashAttentionDisabled),
+	}
+	if tokens > 0 {
+		opts = append(opts, kmodel.WithImageTokenBudget(tokens))
+	}
+	return load(ctx, name, log, report, opts...)
+}
+
+// seeWindow is the context window of a model loaded to read pictures: one
+// picture at its largest, the prompt and a page of answer.
+const seeWindow = 16384
+
 // chatWindow is the context window of a model loaded to chat; see New.
 const chatWindow = 32768
 
@@ -182,6 +205,12 @@ type Request struct {
 	Temperature float64 // negative leaves the model default
 	MaxTokens   int
 	Thinking    *bool // nil leaves the model default
+
+	// Image is a picture for the model to look at, and ImageType its format
+	// as a MIME subtype: "png", "jpeg". Only a model loaded with its projector
+	// reads it; see NewSeer.
+	Image     []byte
+	ImageType string
 }
 
 // payload builds the chat request the SDK takes.
@@ -190,7 +219,13 @@ func (r Request) payload() kmodel.D {
 	if r.System != "" {
 		msgs = append(msgs, kmodel.TextMessage(kmodel.RoleSystem, r.System))
 	}
-	msgs = append(msgs, kmodel.TextMessage(kmodel.RoleUser, r.User))
+	if len(r.Image) > 0 {
+		// The picture goes before the words in one user turn: the order the
+		// vision models were trained on.
+		msgs = append(msgs, kmodel.ImageMessage(r.User, r.Image, r.ImageType)...)
+	} else {
+		msgs = append(msgs, kmodel.TextMessage(kmodel.RoleUser, r.User))
+	}
 
 	d := kmodel.D{
 		"messages":   msgs,

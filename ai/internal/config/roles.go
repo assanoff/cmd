@@ -17,6 +17,7 @@ const (
 	RoleSmart   = "smart"
 	RoleDeep    = "deep"
 	RoleCode    = "code"
+	RoleSee     = "see"
 	RoleEmbed   = "embed"
 	RoleASR     = "asr"
 	RoleASRFast = "asr-fast"
@@ -65,6 +66,7 @@ var Roles = []Role{
 	{RoleSmart, "AI_MODEL_SMART", BackendLlama, ""},
 	{RoleDeep, "AI_MODEL_DEEP", BackendLlama, ""},
 	{RoleCode, "AI_MODEL_CODE", BackendLlama, ""},
+	{RoleSee, "AI_MODEL_SEE", BackendLlama, ""},
 	{RoleEmbed, "AI_MODEL_EMBED", BackendLlama, DefaultEmbed},
 	{RoleASR, "AI_ASR_MODEL", BackendWhisper, "large-v3-turbo"},
 	{RoleASRFast, "AI_ASR_MODEL_FAST", BackendWhisper, "base"},
@@ -82,6 +84,10 @@ var Roles = []Role{
 // transcriber and silently getting the large one is the opposite of the
 // request.
 //
+// "see" falls back to nothing either: a model that reads pictures has a
+// projector beside its weights, and the text models of the other roles have
+// none, so they would answer about a picture they never saw.
+//
 // "deep" does fall back to "smart", and the asymmetry is deliberate. Asking
 // for the slower, better model and getting the ordinary one costs you quality
 // you hoped for; asking for the fast one and getting the slow one costs you an
@@ -91,6 +97,7 @@ var fallbacks = map[string][]string{
 	RoleSmart:   {RoleSmart, RoleFast},
 	RoleDeep:    {RoleDeep, RoleSmart, RoleFast},
 	RoleCode:    {RoleCode, RoleSmart, RoleFast},
+	RoleSee:     {RoleSee},
 	RoleEmbed:   {RoleEmbed},
 	RoleASR:     {RoleASR},
 	RoleASRFast: {RoleASRFast},

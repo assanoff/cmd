@@ -21,6 +21,7 @@ import (
 	"github.com/assanoff/cmd/ai/internal/cmd/embed"
 	"github.com/assanoff/cmd/ai/internal/cmd/hear"
 	"github.com/assanoff/cmd/ai/internal/cmd/recap"
+	"github.com/assanoff/cmd/ai/internal/cmd/see"
 	"github.com/assanoff/cmd/ai/internal/cmd/stack"
 	"github.com/assanoff/cmd/ai/internal/cmd/tr"
 )
@@ -152,6 +153,7 @@ func subcommands(ctx context.Context) []subcommand {
 	return []subcommand{
 		{"hear", hear.Short, hear.Long(), hear.New(ctx)},
 		{"ask", ask.Short, ask.Long, ask.New(ctx)},
+		{"see", see.Short, see.Long, see.New(ctx)},
 		{"recap", recap.Short, recap.Long, recap.New(ctx)},
 		{"tr", tr.Short, tr.Long, tr.New(ctx)},
 		{"embed", embed.Short, embed.Long, embed.New(ctx)},
