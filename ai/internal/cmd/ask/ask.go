@@ -33,7 +33,10 @@ standard output, so it takes the tail of a pipeline:
 The instruction comes from -p, or from a file with -P. Without either, the
 input itself is the prompt. Given files or directories, the same prompt is
 applied to each one; the model is loaded once for the whole run, so a batch
-does not pay the load cost per file.`
+does not pay the load cost per file.
+
+The answer comes from the smart role: a small model is quick, but it gets
+plain facts wrong. -m fast takes the small one, where speed matters more.`
 )
 
 // Command is the subcommand's flags. go-flags fills it in from the command
@@ -45,7 +48,7 @@ type Command struct {
 
 	Prompt     string  `short:"p" long:"prompt" value-name:"TEXT" description:"the instruction to apply; without it the input is the prompt"`
 	PromptFile string  `short:"P" long:"prompt-file" value-name:"FILE" description:"read the instruction from this file"`
-	Model      string  `short:"m" long:"model" value-name:"NAME" description:"a role (fast, smart, code) or a canonical provider/modelID"`
+	Model      string  `short:"m" long:"model" value-name:"NAME" description:"a role (smart, fast, code) or a canonical provider/modelID; smart when not given"`
 	System     string  `short:"s" long:"system" value-name:"TEXT" description:"system message"`
 	Temp       float64 `short:"T" long:"temperature" default:"-1" description:"sampling temperature; negative leaves the model default"`
 	MaxTokens  int     `long:"max-tokens" default:"4096" description:"cap the answer length in tokens"`
@@ -109,7 +112,7 @@ func (c *Command) Execute([]string) error {
 		return err
 	}
 
-	model := config.Resolve(c.Model, config.RoleFast)
+	model := config.Resolve(c.Model, config.RoleSmart)
 	if c.DryRun {
 		c.describe(jobs, model, prompt)
 		return nil

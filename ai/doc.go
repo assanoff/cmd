@@ -101,9 +101,11 @@ Models are named by role rather than by name, so no command hard-codes one.
 The roles are "fast", "smart", "code" and "embed" for text and "asr" and
 "asr-fast" for speech; they resolve through ~/.config/ai/config, a flat
 KEY=value file, and the process environment overrides it. Anything that is not
-a role is passed through as a canonical provider/modelID:
+a role is passed through as a canonical provider/modelID. ask, recap and tr
+use smart unless -m names another:
 
-	ai ask -m smart -p 'review this design' < design.md
+	ai ask -p 'review this design' < design.md
+	ai ask -m fast -p 'name this note in three words' < note.md
 	ai ask -m unsloth/Qwen3-1.7B-UD-Q8_K_XL -p hello
 
 A bare model id without its provider is rejected by Kronk; use the canonical
