@@ -1,0 +1,5 @@
+{
+  "event": "order.paid",
+  "order": {"id": 1042, "total": 1350, "currency": "KZT"},
+  "items": [{"sku": "tea", "quantity": 3}]
+}

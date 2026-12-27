@@ -1,0 +1,16 @@
+# What the examples write when they are run.
+tracks/
+*.mp3
+*.jpg
+*.png
+*.pl
+*.srt
+feed.xml
+*.chapters.json
+/podcast/radio/tones/
+/transcripts/talks/
+/transcripts/notes/
+.seek/
+dupes.db
+.dupes-trash/
+sent.jsonl

@@ -1,0 +1,3 @@
+# What to transcribe: a path or a glob a line, relative to this file.
+talks/*.mp3
+# talks/jingle.mp3      # music, nothing to read
