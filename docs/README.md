@@ -18,8 +18,7 @@ others stay out of the way. A page for a command, then what they share.
 | [flags.md](flags.md) | the flags that mean the same in every command, operands, output, exit status |
 | [../examples/](../examples/) | small directories that run as they are |
 
-Every command also documents itself: `<command> -h` prints the flags, and
-`go doc github.com/assanoff/cmd/<command>@latest` the whole reference, from
-anywhere.
+`<command> -h` prints the flags of a command. Its `doc.go`, which `go doc`
+prints, is a quick start that points here.
 
 For contributors: [development.md](development.md).

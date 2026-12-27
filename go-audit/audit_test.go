@@ -437,7 +437,12 @@ func TestSelectChecks(t *testing.T) {
 }
 
 func TestRebase(t *testing.T) {
-	root := filepath.FromSlash("/src/m")
+	// Absolute on this system: C:\src\m on Windows, where \src\m names no
+	// drive and is not an absolute path.
+	root, err := filepath.Abs(filepath.FromSlash("/src/m"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	sub := filepath.Join(root, "internal")
 	tests := []struct {
 		dir  string

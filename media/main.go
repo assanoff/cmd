@@ -145,8 +145,8 @@ commands:
 options:
   -C dir  run as if media had been started in dir
 
-Run "media <command> -h" for a command's options, and
-"go doc github.com/assanoff/cmd/media" for the rest.
+Run "media <command> -h" for a command's options. The rest is in
+https://github.com/assanoff/cmd/blob/master/docs/media.md
 `)
 }
 

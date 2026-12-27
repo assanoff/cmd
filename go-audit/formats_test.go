@@ -19,7 +19,9 @@ import (
 // <name>.stdout, <name>.stderr and <name>.code, the exit code. $ROOT stands
 // for the module root, /elsewhere for a directory outside it.
 
-// sample reads a sample with root in place of $ROOT.
+// sample reads a sample with root in place of $ROOT. The root goes in with
+// forward slashes, as the samples were written: the backslashes of a Windows
+// path would be escapes in the JSON ones.
 func sample(t *testing.T, name, root string) *output {
 	t.Helper()
 	read := func(ext string) []byte {
@@ -27,7 +29,7 @@ func sample(t *testing.T, name, root string) *output {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return []byte(strings.ReplaceAll(string(data), "$ROOT", root))
+		return []byte(strings.ReplaceAll(string(data), "$ROOT", filepath.ToSlash(root)))
 	}
 	code, err := strconv.Atoi(strings.TrimSpace(string(read("code"))))
 	if err != nil {
@@ -169,7 +171,13 @@ func TestFormats(t *testing.T) {
 		// Warnings alone, with the exit code of a library not allowed.
 		{"go-licenses-noise", "go-licenses", statusError, nil, "exit status 1"},
 	}
-	root := t.TempDir()
+	// A short root, and not t.TempDir(): a note is cut to its first runes,
+	// and the temporary directory of Windows is long enough to push the end
+	// of a message out of it. Nothing is read from the root here.
+	root, err := filepath.Abs(filepath.FromSlash("/src/m"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, tt := range tests {
 		t.Run(tt.sample, func(t *testing.T) {
 			o := sample(t, tt.sample, root)

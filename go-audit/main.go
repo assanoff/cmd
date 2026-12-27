@@ -77,8 +77,8 @@ options:
 	// it leaves nothing to do differently.
 	_ = w.Flush()
 	fmt.Fprint(os.Stderr, `
-Run "go-audit <command> -h" for a command's own flags and
-"go doc github.com/assanoff/cmd/go-audit@latest" for all of it.
+Run "go-audit <command> -h" for a command's own flags. All of it is in
+https://github.com/assanoff/cmd/blob/master/docs/go-audit.md
 `)
 }
 

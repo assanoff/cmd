@@ -51,7 +51,7 @@ func init() {
 // whole help.
 var gone = map[string]string{
 	"hear": `is "ai hear --files-from radio/hear.list" since fm 0.6; ` +
-		`see "go doc github.com/assanoff/cmd/fm"`,
+		`see https://github.com/assanoff/cmd/blob/master/docs/fm.md#transcripts`,
 	"chapters": `is "media chapters" since fm 0.7 ` +
 		`(go install github.com/assanoff/cmd/media@latest); see "media chapters -h"`,
 }
@@ -69,8 +69,8 @@ commands:
 	}
 	_ = w.Flush()
 	fmt.Fprint(os.Stderr, `
-Run "fm <command> -h" for a command's flags, "go doc
-github.com/assanoff/cmd/fm" for the rest.
+Run "fm <command> -h" for a command's flags. The rest is in
+https://github.com/assanoff/cmd/blob/master/docs/fm.md
 `)
 	os.Exit(exitUsage)
 }

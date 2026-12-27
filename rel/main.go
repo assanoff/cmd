@@ -40,8 +40,8 @@ flags:
 	--remote NAME   the remote to release to (default origin)
 	--branch NAME   the branch releases are cut from (default: the remote's)
 
-Run "go doc github.com/assanoff/cmd/rel@latest" for the checks, the
-configuration in .rel.yaml and examples.
+The checks, the configuration in .rel.yaml and examples are in
+https://github.com/assanoff/cmd/blob/master/docs/rel.md
 `
 
 // The exit codes of rel.

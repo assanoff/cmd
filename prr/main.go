@@ -30,8 +30,8 @@ number (77, !77, #77) in the repository of the current directory; wait and
 post default to the review in the current directory.
 
 After installing or updating prr, run "prr skill -install" so that Claude
-Code knows it. Run "go doc github.com/assanoff/cmd/prr@latest" for the whole
-of it.
+Code knows it. The whole of it is in
+https://github.com/assanoff/cmd/blob/master/docs/prr.md
 `
 
 func usage() {

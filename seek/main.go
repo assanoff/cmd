@@ -145,8 +145,8 @@ commands:
 options:
   -C dir  run as if seek had been started in dir
 
-Run "seek <command> -h" for a command's options, and
-"go doc github.com/assanoff/cmd/seek" for the rest.
+Run "seek <command> -h" for a command's options. The rest is in
+https://github.com/assanoff/cmd/blob/master/docs/seek.md
 `)
 }
 

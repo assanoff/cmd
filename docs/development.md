@@ -23,8 +23,9 @@ the search is judged by, so it runs before and after one, and no gate runs it.
 `README.md` stays short: what the commands are, how to install one, and
 links. The pages of `docs/` are the documentation, a page for a command
 ([README.md](README.md) is the index), and change with the behavior;
-`examples/` holds small directories that run as they are. The whole reference
-of a command is its `doc.go`, which `go doc` prints.
+`examples/` holds small directories that run as they are. The `doc.go` of a
+command stays short as well: what it does, its usage and the address of its
+page.
 
 ## Versioning
 
@@ -75,8 +76,11 @@ ai/
     llm/                  the Kronk engine — every text model goes through it
     asr/                  the Bucky engine — every speech model does
     config/               ~/.config/ai/config and the role table
-    chunk/  subs/  walk/  prompt/
-    cmd/
+    chunk/                token-aware splitting
+    subs/                 SubRip and WebVTT
+    walk/                 arguments to jobs, and where each result goes
+    prompt/               prompt templates and the language table
+    cmd/                  one package per subcommand: flags and control flow
       ask/  embed/  hear/  recap/  see/  tr/  stack/
 ```
 

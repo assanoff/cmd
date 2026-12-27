@@ -57,8 +57,6 @@ Every command prints its flags with `-h`.
   together, the flags they share.
 - [examples/](examples/): small directories that run as they are. Start with
   `mix` and `podcast`.
-- `go doc github.com/assanoff/cmd/fm@latest`: the whole reference of a
-  command, from anywhere.
 - [docs/development.md](docs/development.md): building, testing and releasing
   the commands.
 

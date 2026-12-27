@@ -42,8 +42,10 @@ func TestSeveralModules(t *testing.T) {
 		"released: ['install example.com/{module}@{version}']\n")
 	f.commit("chore: the hints of a release")
 	f.push()
-	f.want(exitOK, "", []string{">> released radio/v0.2.1",
-		"   install example.com/radio@v0.2.1"}, "--module", "radio", "auto")
+	f.want(exitOK, "", []string{
+		">> released radio/v0.2.1",
+		"   install example.com/radio@v0.2.1",
+	}, "--module", "radio", "auto")
 	f.want(exitOK, "", []string{">> first release of ai (v0.1.0)"}, "--module", "ai", "auto")
 	f.wantTags("ai/v0.1.0", "radio/v0.2.0", "radio/v0.2.1")
 	want := "radio v0.2.1\n\nFixes:\n- fix(radio): b"
@@ -57,10 +59,12 @@ func TestSeveralModules(t *testing.T) {
 
 func TestVerificationRunsInTheModule(t *testing.T) {
 	f := newModules(t)
-	f.write(configFile, "suggest: [commits]\nverify: [pwd]\n")
+	// The name of the directory and not its path: the sh of Windows prints
+	// a path of its own form, /tmp/... for C:\Users\...\Temp.
+	f.write(configFile, "suggest: [commits]\nverify: ['basename \"$PWD\"']\n")
 	f.commit("chore: configure rel")
 	f.push()
-	f.want(exitOK, "", []string{filepath.Join(f.dir, "radio") + "\n"}, "--module", "radio", "check")
+	f.want(exitOK, "", []string{"\nradio\n"}, "--module", "radio", "check")
 }
 
 func TestChanges(t *testing.T) {
@@ -139,11 +143,15 @@ func TestExitCodes(t *testing.T) {
 func TestVersionArgument(t *testing.T) {
 	f := newFixture(t, nil)
 	f.write("dirty.txt", "not committed")
-	for _, v := range []string{"v1.2", "1.2.3", "v0.4.1-rc1", "v0.4.1+build",
-		"v01.2.3", "vX.Y.Z"} {
+	for _, v := range []string{
+		"v1.2", "1.2.3", "v0.4.1-rc1", "v0.4.1+build",
+		"v01.2.3", "vX.Y.Z",
+	} {
 		for _, command := range []string{"release", "check"} {
-			f.want(exitUsage, "", []string{"the version must be vX.Y.Z",
-				"got " + v}, command, v)
+			f.want(exitUsage, "", []string{
+				"the version must be vX.Y.Z",
+				"got " + v,
+			}, command, v)
 		}
 	}
 	// A well-formed one goes on to the guards.
